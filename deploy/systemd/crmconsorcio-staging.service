@@ -1,0 +1,21 @@
+[Unit]
+Description=CRM Consorcio (staging isolado)
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/crmconsorcio-staging
+Environment=NODE_ENV=production
+Environment=HOSTNAME=0.0.0.0
+Environment=PORT=3334
+EnvironmentFile=/var/www/crmconsorcio-staging/.env
+ExecStart=/usr/bin/node ./node_modules/next/dist/bin/next start -p 3334 -H 0.0.0.0
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

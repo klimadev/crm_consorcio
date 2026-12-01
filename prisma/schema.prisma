@@ -27,6 +27,8 @@ model Empresa {
   leads_produto   LeadProduto[]
   pdvs            Pdv[]
   parcelas        Parcela[]
+  chaves_api      ChaveApi[]
+  agentes         Agente[]
 }
 
 model Pdv {
@@ -533,4 +535,173 @@ model WhatsappAutomacaoAgendamento {
   @@index([id_lead])
   @@index([status, agendado_para])
   @@index([status])
+}
+
+model ChaveApi {
+  id               String    @id @default(uuid())
+  id_empresa       String
+  id_titular       String
+  tipo_titular     String
+  agente_padrao_id String?
+  prefixo          String    @unique
+  hash_segredo     String    @unique
+  nome             String
+  estado           String    @default("ATIVA")
+  expira_em        DateTime?
+  ultimo_uso_em    DateTime?
+  revogada_em      DateTime?
+  criado_em        DateTime  @default(now())
+  atualizado_em    DateTime  @default(now()) @updatedAt
+
+  empresa       Empresa @relation(fields: [id_empresa], references: [id])
+  agente_padrao Agente? @relation(fields: [agente_padrao_id], references: [id], onDelete: SetNull)
+
+  @@index([id_empresa, tipo_titular, id_titular])
+  @@index([id_empresa, estado])
+  @@index([agente_padrao_id])
+  @@index([expira_em])
+}
+
+model Agente {
+  id                   String    @id @default(uuid())
+  id_empresa           String
+  id_criador           String
+  tipo_criador         String
+  preset_id            String?
+  nome                 String
+  descricao            String?
+  visibilidade         String    @default("PESSOAL")
+  instrucoes           String
+  modelo_recomendado   String?
+  tools_json           String
+  autonomia            String    @default("APROVAR")
+  modo                 String    @default("SELECAO")
+  estado               String    @default("RASCUNHO")
+  versao_publicada_id  String?
+  criado_em            DateTime  @default(now())
+  atualizado_em        DateTime  @default(now()) @updatedAt
+
+  empresa    Empresa        @relation(fields: [id_empresa], references: [id])
+  versoes    AgenteVersao[]
+  chaves_api ChaveApi[]
+
+  @@index([id_empresa, id_criador, tipo_criador])
+  @@index([id_empresa, visibilidade, estado])
+}
+
+model AgenteVersao {
+  id                  String   @id @default(uuid())
+  id_agente           String
+  numero              Int
+  instrucoes          String
+  modelo_recomendado  String?
+  tools_json          String
+  autonomia           String
+  modo                String
+  snapshot_json       String
+  criado_em           DateTime @default(now())
+
+  agente Agente @relation(fields: [id_agente], references: [id])
+
+  @@unique([id_agente, numero])
+  @@index([id_agente, criado_em])
+}
+
+model AuditoriaMcp {
+  id                 String    @id @default(uuid())
+  id_empresa         String
+  id_chave_api       String?
+  id_titular         String
+  tipo_titular       String
+  perfil             String
+  id_pdv             String?
+  id_agente          String?
+  id_agente_versao   String?
+  tool               String
+  versao_tool        Int
+  metodo             String
+  categoria          String
+  tipo_recurso       String?
+  id_recurso         String?
+  correlation_id     String
+  decisao            String
+  resultado          String
+  codigo_erro        String?
+  resumo_json        String?
+  dry_run            Boolean   @default(false)
+  duracao_ms         Int?
+  iniciado_em        DateTime
+  finalizado_em      DateTime?
+  criado_em          DateTime  @default(now())
+
+  @@index([criado_em])
+  @@index([id_chave_api, criado_em])
+  @@index([id_empresa, id_titular, tipo_titular, criado_em])
+  @@index([id_empresa, id_agente, criado_em])
+  @@index([correlation_id])
+  @@index([id_empresa, tool, resultado, criado_em])
+}
+
+model SolicitacaoAprovacao {
+  id                   String    @id @default(uuid())
+  id_empresa           String
+  id_chave_api         String
+  id_titular           String
+  tipo_titular         String
+  id_agente            String
+  id_agente_versao     String
+  tool                 String
+  versao_tool          Int
+  tipo_recurso         String?
+  id_recurso           String?
+  chave_idempotencia   String
+  hash_argumentos      String
+  resumo_redigido      String
+  status               String    @default("PENDENTE")
+  correlation_id       String
+  expira_em            DateTime
+  decidida_em          DateTime?
+  decidida_por_id      String?
+  decidida_por_tipo    String?
+  consumida_em         DateTime?
+  criado_em            DateTime  @default(now())
+  atualizado_em        DateTime  @default(now()) @updatedAt
+
+  @@unique([id_chave_api, chave_idempotencia])
+  @@index([expira_em, status])
+  @@index([id_empresa, id_titular, status, criado_em])
+  @@index([criado_em])
+}
+
+model IdempotenciaMcp {
+  id                 String    @id @default(uuid())
+  id_empresa         String
+  id_chave_api       String
+  chave              String
+  hash_operacao      String
+  status             String    @default("PROCESSANDO")
+  resultado_json     String?
+  correlation_id     String
+  concluida_em       DateTime?
+  expira_em          DateTime
+  criado_em          DateTime  @default(now())
+  atualizado_em      DateTime  @default(now()) @updatedAt
+
+  @@unique([id_chave_api, chave])
+  @@index([expira_em])
+  @@index([id_empresa, criado_em])
+}
+
+model RateLimitMcp {
+  id               String   @id @default(uuid())
+  id_chave_api     String
+  classe           String
+  janela_inicio    DateTime
+  quantidade       Int      @default(0)
+  expira_em        DateTime
+  criado_em        DateTime @default(now())
+  atualizado_em    DateTime @default(now()) @updatedAt
+
+  @@unique([id_chave_api, classe, janela_inicio])
+  @@index([expira_em])
 }

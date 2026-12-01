@@ -2,6 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { NOME_COOKIE_SESSAO } from "@/lib/sessao-cookie";
 import { SessaoToken } from "@/lib/tipos";
 
 export type DadosUsuarioLogado = {
@@ -18,7 +19,7 @@ const LABEL_PERFIL_USUARIO: Record<SessaoToken["perfil"], string> = {
   COLABORADOR: "Colaborador",
 };
 
-export const NOME_COOKIE_SESSAO = "crm_consorcio_sessao";
+export { NOME_COOKIE_SESSAO };
 
 const segredo = new TextEncoder().encode(
   process.env.JWT_SECRET ?? "segredo-dev-trocar-em-producao",

@@ -1,34 +1,34 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/permissoes", () => ({
-  exigirSessao: vi.fn(),
+  exigirSessao: vi.fn<any>(),
 }));
 
 vi.mock("@/lib/estagios-fixos", () => ({
-  obterEstagioIndefinido: vi.fn(),
+  obterEstagioIndefinido: vi.fn<any>(),
 }));
 
 vi.mock("@/lib/whatsapp-chat", () => ({
-  buscarTodasMensagensDaInstancia: vi.fn(),
-  extrairNomeDoLeadDoMapa: vi.fn(),
-  extrairDadosAdDoMapa: vi.fn(),
+  buscarTodasMensagensDaInstancia: vi.fn<any>(),
+  extrairNomeDoLeadDoMapa: vi.fn<any>(),
+  extrairDadosAdDoMapa: vi.fn<any>(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     whatsappInstancia: {
-      findMany: vi.fn(),
+      findMany: vi.fn<any>(),
     },
     lead: {
-      findMany: vi.fn(),
-      create: vi.fn(),
+      findMany: vi.fn<any>(),
+      create: vi.fn<any>(),
     },
     funcionario: {
-      findMany: vi.fn(),
+      findMany: vi.fn<any>(),
     },
     pdv: {
-      findMany: vi.fn(),
-      update: vi.fn(),
+      findMany: vi.fn<any>(),
+      update: vi.fn<any>(),
     },
   },
 }));

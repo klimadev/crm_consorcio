@@ -49,8 +49,8 @@ export function ConfirmDialog({
   const destrutivo = modo === "destrutivo";
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-background/70 p-4 backdrop-blur-sm pointer-events-auto" onClick={(e) => e.stopPropagation()}>
-      <div role="dialog" aria-modal="true" aria-labelledby={tituloId} aria-describedby={descricaoId} className="w-full max-w-md animate-in zoom-in-95 rounded-2xl border border-border bg-background-surface p-6 shadow-2xl pointer-events-auto" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-background/70 p-4 backdrop-blur-sm pointer-events-auto">
+      <dialog open aria-modal="true" aria-labelledby={tituloId} aria-describedby={descricaoId} className="relative m-0 w-full max-w-md animate-in zoom-in-95 rounded-2xl border border-border bg-background-surface p-6 shadow-2xl pointer-events-auto">
         {icone ? (
           <div className="mb-4 flex items-center justify-center">
             <div
@@ -92,7 +92,7 @@ export function ConfirmDialog({
             {textoConfirmar}
           </ActionButton>
         </div>
-      </div>
+      </dialog>
     </div>,
     document.body,
   );

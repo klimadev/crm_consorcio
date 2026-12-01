@@ -100,7 +100,7 @@ export function useMetasModule(props: {
   modo: "painel";
 }): UseMetasModuleReturn {
   const { addToast } = useToast();
-  const { perfil, id_pdv, modo } = props;
+  const { perfil, id_pdv } = props;
 
   const [metas, setMetas] = useState<Meta[]>([]);
   const [ranking, setRanking] = useState<RankingItem[]>([]);

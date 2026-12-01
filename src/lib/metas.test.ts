@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     pdv: {
-      findFirst: vi.fn(),
+      findFirst: vi.fn<any>(),
     },
     meta: {
-      findMany: vi.fn(),
+      findMany: vi.fn<any>(),
     },
   },
 }));

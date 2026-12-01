@@ -1,5 +1,4 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formataMoeda } from "@/lib/utils";
 
 export function ResumoAtendentesDonut({ dados }: { dados: Array<{ nome: string; quantidade: number; percentual: number; valor: number }> }) {
   const total = dados.reduce((acc, item) => acc + item.quantidade, 0) || 1;

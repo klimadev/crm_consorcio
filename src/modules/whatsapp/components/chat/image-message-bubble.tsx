@@ -111,7 +111,12 @@ export function ImageMessageBubble({ message, onClick }: Props) {
   }
 
   return (
-    <div className="relative inline-block max-w-[280px] cursor-pointer group" onClick={onClick}>
+    <button
+      type="button"
+      className="group relative inline-block max-w-[280px] cursor-pointer text-left"
+      onClick={onClick}
+      aria-label="Ampliar imagem"
+    >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={state.src}
@@ -120,11 +125,11 @@ export function ImageMessageBubble({ message, onClick }: Props) {
         style={{ maxHeight: "400px" }}
       />
       {message.caption && (
-        <p className="mt-1 text-[13px] text-foreground">{message.caption}</p>
+        <span className="mt-1 block text-[13px] text-foreground">{message.caption}</span>
       )}
-      <div className="absolute right-2 bottom-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100">
+      <span className="absolute right-2 bottom-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100">
         <Maximize2 className="h-3.5 w-3.5" />
-      </div>
-    </div>
+      </span>
+    </button>
   );
 }

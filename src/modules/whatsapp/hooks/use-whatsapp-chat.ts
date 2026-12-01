@@ -117,8 +117,9 @@ export function useWhatsappChat({ leadId, enabled, markReadEnabled, pollMs = 300
       setError(err instanceof Error ? err.message : "Erro ao carregar mensagens.");
       backoffMsRef.current = Math.max(pollMs, 30000);
     } finally {
-      if (!mountedRef.current) return;
-      setLoading(false);
+      if (mountedRef.current) {
+        setLoading(false);
+      }
     }
   }, [enabled, leadId, pollMs]);
 

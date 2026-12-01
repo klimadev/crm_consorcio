@@ -91,6 +91,7 @@ export function MediaPicker({ disabled, sending, onSend, onCancel }: Props) {
           type="file"
           accept={FORMATOS_PERMITIDOS.join(",")}
           className="hidden"
+          aria-label="Selecionar imagem ou documento"
           onChange={handleFileChange}
         />
         <Button
@@ -152,6 +153,7 @@ export function MediaPicker({ disabled, sending, onSend, onCancel }: Props) {
           {isImage && (
             <input
               className="w-full rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground placeholder:text-foreground-disabled focus:outline-none focus:border-ring"
+              aria-label="Legenda da imagem (opcional)"
               placeholder="Adicionar legenda (opcional)..."
               value={caption}
               onChange={(e) => setCaption(e.target.value)}

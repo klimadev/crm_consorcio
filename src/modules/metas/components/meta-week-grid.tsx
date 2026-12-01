@@ -38,7 +38,7 @@ export function MetaWeekGrid({
   // Agrupa metas por (equipeId, semana), retornando Meta[] por slot
   const metasPorSlot = useMemo(() => {
     const mapa = new Map<string, Meta[]>();
-    for (const [equipeId, metas] of metasPorEquipe) {
+    for (const metas of metasPorEquipe.values()) {
       for (const meta of metas) {
         const key = `${meta.id_equipe}_${meta.semana}`;
         if (!mapa.has(key)) mapa.set(key, []);

@@ -1,11 +1,15 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 const BASE_URL = process.env.TEST_BASE_URL || "http://localhost:3333";
-
-describe("integração - WhatsApp Chat", () => {
+// Exige servidor externo e credenciais reais; execute apenas com WHATSAPP_INTEGRATION_TEST=true.
+describe.skipIf(process.env.WHATSAPP_INTEGRATION_TEST !== "true")("integração - WhatsApp Chat", () => {
   let cookie: string;
   let leadId: string;
-  let empresaId: string;
+  let autenticacao: {
+    status: number;
+    json: { ok: boolean; perfil: string };
+    setCookieHeader: string | null;
+  };
 
   beforeAll(async () => {
     const controller = new AbortController();
@@ -20,16 +24,17 @@ describe("integração - WhatsApp Chat", () => {
     clearTimeout(timeout);
 
     const json = await response.json();
-    expect(response.status).toBe(200);
-    expect(json.ok).toBe(true);
-    expect(json.perfil).toBe("EMPRESA");
-
     const setCookieHeader = response.headers.get("set-cookie");
-    expect(setCookieHeader).toBeDefined();
+    autenticacao = { status: response.status, json, setCookieHeader };
     cookie = setCookieHeader!;
+  });
 
-    empresaId = json.perfil;
-    expect(empresaId).toBeDefined();
+  it("autentica a empresa para os testes de chat", () => {
+    expect(autenticacao.status).toBe(200);
+    expect(autenticacao.json.ok).toBe(true);
+    expect(autenticacao.json.perfil).toBe("EMPRESA");
+    expect(autenticacao.setCookieHeader).toBeDefined();
+    expect(autenticacao.json.perfil).toBeDefined();
   });
 
   describe("GET /api/leads", () => {
@@ -77,9 +82,9 @@ describe("integração - WhatsApp Chat", () => {
 
       const json = await response.json();
       
+      expect(response.status === 409 ? json.erro : "sem instancia").toContain("sem instancia");
       if (response.status === 409) {
         console.log("Lead sem instância WhatsApp configurada:", json.erro);
-        expect(json.erro).toContain("sem instancia");
         return;
       }
 
@@ -123,9 +128,9 @@ describe("integração - WhatsApp Chat", () => {
 
       const json = await response.json();
 
+      expect(response.status === 409 ? json.erro : "desconectado").toMatch(/desconectado|sem instancia/i);
       if (response.status === 409) {
         console.log("WhatsApp desconectado:", json.erro);
-        expect(json.erro).toMatch(/desconectado|sem instancia/i);
         return;
       }
 
@@ -158,16 +163,12 @@ describe("integração - WhatsApp Chat", () => {
 
       const json = await response.json();
       expect([404, 409]).toContain(response.status);
-      if (response.status === 409) {
-        expect(json.erro).toContain("sem instancia");
-      } else {
-        expect(json.erro).toContain("Lead");
-      }
+      expect(json.erro).toContain(response.status === 409 ? "sem instancia" : "Lead");
     });
   });
 });
 
-describe("integração - Sessão e Autenticação", () => {
+describe.skipIf(process.env.WHATSAPP_INTEGRATION_TEST !== "true")("integração - Sessão e Autenticação", () => {
   it("login com credenciais inválidas retorna erro", async () => {
     const response = await fetch(`${BASE_URL}/api/autenticacao/login`, {
       method: "POST",

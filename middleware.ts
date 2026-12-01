@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { NOME_COOKIE_SESSAO } from "@/lib/autenticacao";
+import { NOME_COOKIE_SESSAO } from "@/lib/sessao-cookie";
 
 const rotasProtegidas = ["/resumo", "/kanban", "/equipe", "/configs", "/api/upload"];
 

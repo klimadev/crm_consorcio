@@ -13,9 +13,9 @@ export function OnboardingTooltip({
   step,
 }: TooltipRenderProps) {
   return (
-    <div
-      className="w-[min(92vw,420px)] rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.25)]"
-      role="dialog"
+    <dialog
+      open
+      className="relative m-0 w-[min(92vw,420px)] rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.25)]"
       aria-modal="true"
       aria-labelledby="tour-title"
       aria-describedby="tour-description"
@@ -70,6 +70,6 @@ export function OnboardingTooltip({
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

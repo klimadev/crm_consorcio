@@ -23,6 +23,7 @@ next-env.d.ts
 .env*
 !.env.example
 !.env*.example
+.omp/mcp.json
 
 # Logs and debug
 npm-debug.log*

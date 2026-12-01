@@ -75,7 +75,7 @@ export function TransferirLeadDialog({
 
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">
+            <label htmlFor="transferir-lead-destinatario" className="text-sm font-medium text-foreground">
               Destinatário
             </label>
             <Select
@@ -83,7 +83,7 @@ export function TransferirLeadDialog({
               onValueChange={setDestinatarioId}
               disabled={enviando}
             >
-              <SelectTrigger className="h-11 rounded-xl">
+              <SelectTrigger id="transferir-lead-destinatario" className="h-11 rounded-xl">
                 <SelectValue placeholder="Escolha um colaborador" />
               </SelectTrigger>
               <SelectContent>

@@ -1,0 +1,26 @@
+[Unit]
+Description=Snapshot consistente do SQLite do CRM Consórcio
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+WorkingDirectory=/var/www/crmconsorcio
+Environment=CRM_DATABASE_PATH=/var/www/crmconsorcio/prisma/dev.db
+Environment=CRM_BACKUP_ROOT=/var/backups/crmconsorcio
+Environment=GNUPGHOME=/var/lib/crmconsorcio/gnupg
+EnvironmentFile=-/etc/crmconsorcio/backup.env
+ExecStart=/usr/bin/node /var/www/crmconsorcio/scripts/backup-sqlite.mjs
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/backups/crmconsorcio
+ReadWritePaths=-/var/lib/crmconsorcio/gnupg
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+TimeoutStartSec=15min
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

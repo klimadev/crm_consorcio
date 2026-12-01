@@ -116,18 +116,20 @@ export function FuncionarioEditarDrawer({ vm, funcionario, aberto, onFechar }: F
   const ativoRef = useRef(ativo);
   ativoRef.current = ativo;
 
+  const funcionarioId = funcionario?.id;
+
   // Espelha o status do colaborador vindo da lista (update otimístico da inativação/reativação)
   // e fecha o drawer ao inativar, igual ao fluxo de reativação.
   useEffect(() => {
-    if (!funcionario) return;
-    const f = vm.funcionarios.find((item) => item.id === funcionario.id);
+    if (!funcionarioId) return;
+    const f = vm.funcionarios.find((item) => item.id === funcionarioId);
     if (f && f.ativo !== ativoRef.current) {
       setAtivo(f.ativo);
       if (!f.ativo) {
         onFechar();
       }
     }
-  }, [vm.funcionarios, funcionario?.id, onFechar]);
+  }, [vm.funcionarios, funcionarioId, onFechar]);
 
   useEffect(() => {
     setAtivo(funcionario?.ativo ?? false);
@@ -625,11 +627,12 @@ export function FuncionarioEditarDrawer({ vm, funcionario, aberto, onFechar }: F
 
           <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-foreground">
+              <label htmlFor="nova-senha" className="text-sm font-semibold text-foreground">
                 Nova senha
               </label>
               <div className="relative">
                 <Input
+                  id="nova-senha"
                   type={mostrarSenha ? "text" : "password"}
                   value={novaSenha}
                   onChange={(e) => { setNovaSenha(e.target.value); setErroSenha(""); }}
@@ -648,10 +651,11 @@ export function FuncionarioEditarDrawer({ vm, funcionario, aberto, onFechar }: F
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-semibold text-foreground">
+              <label htmlFor="confirmar-senha" className="text-sm font-semibold text-foreground">
                 Confirmar senha
               </label>
               <Input
+                id="confirmar-senha"
                 type={mostrarSenha ? "text" : "password"}
                 value={confirmarSenha}
                 onChange={(e) => { setConfirmarSenha(e.target.value); setErroSenha(""); }}

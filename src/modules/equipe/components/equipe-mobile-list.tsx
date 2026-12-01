@@ -62,6 +62,7 @@ export function EquipeMobileList({ vm }: EquipeMobileListProps) {
         <input
           id="selecionar-todos-mobile"
           type="checkbox"
+          aria-label="Selecionar todos os colaboradores"
           checked={todosDaPaginaSelecionados}
           onChange={(e) => vm.alternarSelecaoPagina(e.target.checked)}
           className="h-4 w-4 rounded border-border text-foreground-muted focus:ring-ring"
@@ -78,31 +79,28 @@ export function EquipeMobileList({ vm }: EquipeMobileListProps) {
 
         return (
           <div
-            role="button"
-            tabIndex={0}
             key={funcionario.id}
             className={cn(
               "relative w-full cursor-pointer rounded-xl border bg-background-surface p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md",
               isSelected ? "border-info/30 bg-info/5" : "border-border",
             )}
-            onClick={() => vm.iniciarEdicao(funcionario)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                vm.iniciarEdicao(funcionario);
-              }
-            }}
-            aria-label={`Editar colaborador ${funcionario.nome}`}
           >
-            <div className="flex items-start gap-3">
+            <button
+              type="button"
+              className="absolute inset-0 rounded-xl"
+              onClick={() => vm.iniciarEdicao(funcionario)}
+              aria-label={`Editar colaborador ${funcionario.nome}`}
+            />
+            <div className="pointer-events-none relative flex items-start gap-3">
               <input
                 type="checkbox"
+                aria-label={`Selecionar ${funcionario.nome}`}
                 checked={isSelected}
                 onChange={(e) => {
                   e.stopPropagation();
                   vm.alternarSelecao(funcionario.id, e.target.checked);
                 }}
-                className="mt-1 h-4 w-4 rounded border-border text-foreground-muted focus:ring-ring"
+                className="pointer-events-auto mt-1 h-4 w-4 rounded border-border text-foreground-muted focus:ring-ring"
                 onClick={(e) => e.stopPropagation()}
               />
 
@@ -132,7 +130,7 @@ export function EquipeMobileList({ vm }: EquipeMobileListProps) {
                         }
                         className={cn(
                           funcionario.ativo ? "" : "bg-emerald-600 text-white hover:bg-emerald-700",
-                          "text-xs",
+                          "pointer-events-auto text-xs",
                         )}
                       >
                         {idReativando === funcionario.id || idInativando === funcionario.id || (vm.dialogInativacaoAberto && vm.funcionarioDestinoInativacao?.id === funcionario.id) || (vm.executandoInativacaoIndividual && vm.funcionarioDestinoInativacao?.id === funcionario.id) ? (
@@ -157,7 +155,7 @@ export function EquipeMobileList({ vm }: EquipeMobileListProps) {
                         disabled={!funcionario || vm.loginComoLoading === funcionario.id}
                         title="Login como"
                         aria-label={`Login como ${funcionario?.nome}`}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-foreground-disabled transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                        className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-lg text-foreground-disabled transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {vm.loginComoLoading === funcionario.id ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />

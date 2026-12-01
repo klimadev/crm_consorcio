@@ -4,9 +4,9 @@ import { upsertMensagensNoBanco, buscarMensagensEvolution, mapearStatusMensagem,
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     whatsappMensagem: {
-      findMany: vi.fn(),
-      createMany: vi.fn(),
-      update: vi.fn(),
+      findMany: vi.fn<any>(),
+      createMany: vi.fn<any>(),
+      update: vi.fn<any>(),
     },
   },
 }));
@@ -14,9 +14,9 @@ vi.mock("@/lib/prisma", () => ({
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     whatsappMensagem: {
-      findMany: vi.fn().mockResolvedValue([]),
-      createMany: vi.fn().mockResolvedValue({ count: 0 }),
-      update: vi.fn().mockResolvedValue({ id: "msg-1" }),
+      findMany: vi.fn<any>().mockResolvedValue([]),
+      createMany: vi.fn<any>().mockResolvedValue({ count: 0 }),
+      update: vi.fn<any>().mockResolvedValue({ id: "msg-1" }),
     },
   },
 }));
@@ -214,17 +214,11 @@ describe("buscarMensagensEvolution", () => {
     vi.stubEnv("EVOLUTION_API_URL", "http://localhost:8080");
     vi.stubEnv("EVOLUTION_API_KEY", "test-key");
 
-    const mockFetch = vi.fn();
+    const mockFetch = vi.fn<any>();
     vi.stubGlobal("fetch", mockFetch);
 
     mockFetch.mockImplementation(() => new Promise((resolve) => {
       setTimeout(() => resolve(new Response("[]")), 100);
-      return {
-        then: (cb: (r: Response) => void) => {
-          setTimeout(() => cb(new Response("[]")), 100);
-          return { catch: () => ({}) };
-        },
-      } as unknown as Promise<Response>;
     }));
 
     try {

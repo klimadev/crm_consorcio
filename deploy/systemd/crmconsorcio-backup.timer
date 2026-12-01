@@ -1,0 +1,11 @@
+[Unit]
+Description=Agenda diária do backup SQLite do CRM Consórcio
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+RandomizedDelaySec=10m
+Unit=crmconsorcio-backup.service
+
+[Install]
+WantedBy=timers.target

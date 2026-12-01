@@ -40,23 +40,6 @@ export type ResultadoSyncWhatsapp = {
   motivo?: string;
 };
 
-function extrairNumeroWhatsapp(rawId: string) {
-  const semDominio = rawId.split("@")[0] ?? "";
-  return semDominio.replace(/\D/g, "");
-}
-
-function jidEhLid(jid: string | null | undefined) {
-  return typeof jid === "string" && jid.includes("@lid");
-}
-
-function jidEhWhatsappUsuario(jid: string | null | undefined) {
-  return typeof jid === "string" && jid.includes("@s.whatsapp.net");
-}
-
-function normalizarJidWhatsappUsuario(jid?: string | null): string | null {
-  return typeof jid === "string" && jidEhWhatsappUsuario(jid) ? jid : null;
-}
-
 async function sincronizarEmpresa(idEmpresa: string, sessao?: SessaoToken, origemFiltro?: OrigemFiltro): Promise<EmpresaProcessada> {
   const whereInstancias = sessao
     ? sessao.perfil === "EMPRESA"

@@ -1,28 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/permissoes", () => ({
-  exigirSessao: vi.fn(),
+  exigirSessao: vi.fn<any>(),
+  whereLeadsPorPerfil: vi.fn<(...args: never[]) => unknown>(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     lead: {
-      findFirst: vi.fn(),
-      update: vi.fn(),
+      findFirst: vi.fn<any>(),
+      update: vi.fn<any>(),
     },
     estagioFunil: {
-      findFirst: vi.fn(),
+      findFirst: vi.fn<any>(),
     },
   },
 }));
 
 vi.mock("@/lib/whatsapp-automations", () => ({
-  executarAutomacoesLeadStageChanged: vi.fn().mockResolvedValue(undefined),
-  cancelarAgendamentosPorLead: vi.fn().mockResolvedValue(undefined),
+  executarAutomacoesLeadStageChanged: vi.fn<any>().mockResolvedValue(undefined),
+  cancelarAgendamentosPorLead: vi.fn<any>().mockResolvedValue(undefined),
 }));
 
 import { PATCH } from "@/app/api/leads/[id]/mover/route";
-import { exigirSessao } from "@/lib/permissoes";
+import { exigirSessao, whereLeadsPorPerfil } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 
 describe("PATCH /api/leads/[id]/mover", () => {
@@ -38,6 +39,7 @@ describe("PATCH /api/leads/[id]/mover", () => {
         id_pdv: "pdv-1",
       },
     });
+    vi.mocked(whereLeadsPorPerfil).mockResolvedValue({ id_empresa: "emp-1" });
   });
 
   it("retorna erro quando id_estagio nao e enviado", async () => {
@@ -61,6 +63,7 @@ describe("PATCH /api/leads/[id]/mover", () => {
       funcionario: { id_pdv: "pdv-1" },
       aprovado_em: null,
       aprovado_por: null,
+      documento_aprovacao_url: "/documentos/aprovacao.pdf",
     } as never);
 
     vi.mocked(prisma.estagioFunil.findFirst).mockResolvedValue({
@@ -90,6 +93,7 @@ describe("PATCH /api/leads/[id]/mover", () => {
       funcionario: { id_pdv: "pdv-1" },
       aprovado_em: null,
       aprovado_por: null,
+      documento_aprovacao_url: "/documentos/aprovacao.pdf",
     } as never);
 
     vi.mocked(prisma.estagioFunil.findFirst).mockResolvedValue({
@@ -130,6 +134,7 @@ describe("PATCH /api/leads/[id]/mover", () => {
       funcionario: { id_pdv: "pdv-1" },
       aprovado_em: null,
       aprovado_por: null,
+      documento_aprovacao_url: "/documentos/aprovacao.pdf",
     } as never);
 
     vi.mocked(prisma.estagioFunil.findFirst)
@@ -205,6 +210,7 @@ describe("PATCH /api/leads/[id]/mover", () => {
       funcionario: { id_pdv: "pdv-1" },
       aprovado_em: null,
       aprovado_por: null,
+      documento_aprovacao_url: "/documentos/aprovacao.pdf",
     } as never);
 
     vi.mocked(prisma.estagioFunil.findFirst)
@@ -240,6 +246,7 @@ describe("PATCH /api/leads/[id]/mover", () => {
       funcionario: { id_pdv: "pdv-1" },
       aprovado_em: null,
       aprovado_por: null,
+      documento_aprovacao_url: "/documentos/aprovacao.pdf",
       nome: "Lead",
       telefone: "11999999999",
     } as never);

@@ -9,7 +9,14 @@
     "lint": "eslint",
     "lint:fast": "oxlint --nextjs-plugin --react-plugin --import-plugin --jsx-a11y-plugin --vitest-plugin",
     "test": "vitest run",
+    "test:mcp": "vitest run src/lib/mcp tests/mcp",
+    "test:ops": "node --test tests/*.test.mjs",
     "backup:metas": "node scripts/backup-metas.mjs",
+    "backup:sqlite": "node scripts/backup-sqlite.mjs",
+    "backup:restore-drill": "node scripts/restore-drill-sqlite.mjs",
+    "staging:prepare": "node scripts/preparar-staging.mjs",
+    "staging:validate": "node scripts/validar-isolamento-staging.mjs",
+    "migrate:ab": "node scripts/migracao-ab.mjs",
     "seed": "prisma db seed",
     "setup": "node scripts/setup-wizard.js",
     "service:start": "sudo systemctl start crmconsorcio",
@@ -17,11 +24,12 @@
     "service:restart": "sudo systemctl restart crmconsorcio",
     "service:logs": "sudo journalctl -u crmconsorcio --no-pager -n 50 -f",
     "service:status": "sudo systemctl status crmconsorcio --no-pager -l",
-    "deploy": "npm run build && sudo systemctl restart crmconsorcio"
+    "deploy": "npm run lint:fast && npm run test:mcp && npm run build && sudo systemctl restart crmconsorcio"
   },
   "dependencies": {
     "@ai-sdk/openai": "^3.0.67",
     "@hello-pangea/dnd": "^18.0.1",
+    "@modelcontextprotocol/server": "2.4.0",
     "@prisma/client": "^5.22.0",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-select": "^2.2.6",

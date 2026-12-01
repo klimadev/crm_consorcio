@@ -1,5 +1,5 @@
 import type { Meta, ProgressoMeta, RankingItem, RitmoStatus } from "@/modules/metas/types";
-import { calcularDiasRestantes, obterCompetenciaISO } from "@/modules/metas/lib/dates";
+import { calcularDiasRestantes } from "@/modules/metas/lib/dates";
 
 /**
  * Calcula o percentual de forma segura (não quebra com alvo = 0).

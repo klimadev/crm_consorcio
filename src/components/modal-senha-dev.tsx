@@ -78,7 +78,6 @@ export function ModalSenhaDev({ aberto, onClose, onSuccess }: Props) {
                   shake && "animate-shake",
                   erro && "border-rose-500 focus-visible:ring-rose-500",
                 )}
-                autoFocus
               />
             </div>
             {erro && (

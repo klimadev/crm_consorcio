@@ -175,7 +175,7 @@ export function AutomationFormDialog({
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Tipo de Evento</label>
+                <span className="text-sm font-medium text-foreground">Tipo de Evento</span>
                 <div className="grid gap-3">
                   <label
                     className={`flex items-start gap-3 rounded-lg border-2 p-4 cursor-pointer transition-all ${
@@ -191,6 +191,7 @@ export function AutomationFormDialog({
                       checked={form.formState.evento === "LEAD_STAGE_CHANGED"}
                       onChange={() => form.setEvento("LEAD_STAGE_CHANGED")}
                       className="mt-1 h-4 w-4 text-emerald-600"
+                      aria-label="Mensagem Imediata"
                     />
                     <div>
                       <span className="block font-medium text-foreground">Mensagem Imediata</span>
@@ -211,6 +212,7 @@ export function AutomationFormDialog({
                       checked={form.formState.evento === "LEAD_FOLLOW_UP"}
                       onChange={() => form.setEvento("LEAD_FOLLOW_UP")}
                       className="mt-1 h-4 w-4 text-emerald-600"
+                      aria-label="Follow-up Agendado"
                     />
                     <div className="flex-1">
                       <span className="block font-medium text-foreground">Follow-up Agendado</span>
@@ -258,7 +260,7 @@ export function AutomationFormDialog({
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Destino da Mensagem</label>
+                <span className="text-sm font-medium text-foreground">Destino da Mensagem</span>
                 <div className="grid gap-3">
                   <label
                     className={`flex items-start gap-3 rounded-lg border-2 p-4 cursor-pointer transition-all ${
@@ -274,6 +276,7 @@ export function AutomationFormDialog({
                       checked={form.formState.tipoDestino === "LEAD_TELEFONE"}
                       onChange={() => form.setTipoDestino("LEAD_TELEFONE")}
                       className="mt-1 h-4 w-4 text-emerald-600"
+                      aria-label="Telefone do Lead"
                     />
                     <div>
                       <span className="block font-medium text-foreground">Telefone do Lead</span>
@@ -294,6 +297,7 @@ export function AutomationFormDialog({
                       checked={form.formState.tipoDestino === "FIXO"}
                       onChange={() => form.setTipoDestino("FIXO")}
                       className="mt-1 h-4 w-4 text-emerald-600"
+                      aria-label="Número Específico"
                     />
                     <div className="flex-1">
                       <span className="block font-medium text-foreground">Número Específico</span>
@@ -577,7 +581,7 @@ function VariableChips({ onSelect }: { onSelect: (variavel: string) => void }) {
 
   return (
     <div className="space-y-2">
-      <label className="text-sm font-medium text-foreground">Variáveis disponíveis</label>
+      <span className="text-sm font-medium text-foreground">Variáveis disponíveis</span>
       <div className="flex flex-wrap gap-2">
         {variaveis.map((v) => (
           <button
@@ -610,7 +614,7 @@ function FollowupTimelineEditorV2({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <label className="text-sm font-medium text-foreground">Timeline de Follow-up</label>
+        <span className="text-sm font-medium text-foreground">Timeline de Follow-up</span>
         <Button type="button" variant="outline" size="sm" onClick={onAdicionarEtapa}>
           + Adicionar etapa
         </Button>
@@ -634,8 +638,9 @@ function FollowupTimelineEditorV2({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <label className="text-xs">Enviar após</label>
+                <label htmlFor={`followup-delay-${index}`} className="text-xs">Enviar após</label>
                 <Input
+                  id={`followup-delay-${index}`}
                   className="h-9 font-mono text-sm"
                   placeholder="Ex: 9h, 30min, 2h30"
                   value={etapa.delay_texto}
@@ -643,7 +648,7 @@ function FollowupTimelineEditorV2({
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-xs">Prévia</label>
+                <span className="text-xs">Prévia</span>
                 <p className="text-xs text-emerald-600 truncate pt-2">
                   {renderizarTemplateWhatsapp(etapa.mensagem_template, contextoPreview) || "..."}
                 </p>

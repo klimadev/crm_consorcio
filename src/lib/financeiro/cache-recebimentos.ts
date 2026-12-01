@@ -48,7 +48,8 @@ export function gravarCacheRecebimentos(chave: string, payload: RecebimentosResp
 
 // Chamada por toda rota que muta parcelas: pagamentos, undo, cancelamentos,
 // encerramentos, criação e exclusão de plano.
-export function invalidarCacheRecebimentos(idEmpresa: string): void {
+export function invalidarCacheRecebimentos(idEmpresa: string, dryRun = false): void {
+  if (dryRun) return;
   const prefixo = `recebimentos:${idEmpresa}:`;
   for (const chave of entradas.keys()) {
     if (chave.startsWith(prefixo)) entradas.delete(chave);

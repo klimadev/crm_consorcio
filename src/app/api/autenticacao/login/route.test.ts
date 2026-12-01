@@ -2,20 +2,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("bcryptjs", () => ({
   default: {
-    compare: vi.fn(),
+    compare: vi.fn<any>(),
   },
 }));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    empresa: { findUnique: vi.fn() },
-    funcionario: { findUnique: vi.fn() },
+    empresa: { findUnique: vi.fn<any>() },
+    funcionario: { findUnique: vi.fn<any>() },
   },
 }));
 
 vi.mock("@/lib/autenticacao", () => ({
-  criarTokenSessao: vi.fn(async () => "token-falso"),
-  definirCookieSessao: vi.fn(),
+  criarTokenSessao: vi.fn<any>(async () => "token-falso"),
+  definirCookieSessao: vi.fn<any>(),
 }));
 
 import bcrypt from "bcryptjs";

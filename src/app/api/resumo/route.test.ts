@@ -4,24 +4,24 @@ vi.mock("@/lib/permissoes", async () => {
   const atual = await vi.importActual<typeof import("@/lib/permissoes")>("@/lib/permissoes");
   return {
     ...atual,
-    exigirSessao: vi.fn(),
-    whereLeadsPorPerfil: vi.fn(),
+    exigirSessao: vi.fn<any>(),
+    whereLeadsPorPerfil: vi.fn<any>(),
   };
 });
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     lead: {
-      findMany: vi.fn(),
+      findMany: vi.fn<any>(),
     },
     metaNova: {
-      findMany: vi.fn(),
+      findMany: vi.fn<any>(),
     },
   },
 }));
 
 vi.mock("@/lib/pendencias-dinamicas", () => ({
-  detectarPendenciasDinamicas: vi.fn(),
+  detectarPendenciasDinamicas: vi.fn<any>(),
 }));
 
 import { GET } from "@/app/api/resumo/route";

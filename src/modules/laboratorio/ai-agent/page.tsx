@@ -152,11 +152,13 @@ function ExportConfigFields({
   return (
     <>
       <div className="flex-1 space-y-1.5 min-w-[140px]">
-        <label className="text-xs font-medium text-foreground-muted">
+        <label htmlFor="analysis-chat-limit" className="text-xs font-medium text-foreground-muted">
           Chats a analisar
         </label>
         <input
+          id="analysis-chat-limit"
           type="number"
+          aria-label="Chats a analisar"
           min={1}
           max={1000}
           value={config.chatLimit}
@@ -168,11 +170,13 @@ function ExportConfigFields({
         />
       </div>
       <div className="flex-1 space-y-1.5 min-w-[140px]">
-        <label className="text-xs font-medium text-foreground-muted">
+        <label htmlFor="analysis-messages-per-chat" className="text-xs font-medium text-foreground-muted">
           Mensagens por chat
         </label>
         <input
+          id="analysis-messages-per-chat"
           type="number"
+          aria-label="Mensagens por chat"
           min={1}
           max={100}
           value={config.messagesPerChat}

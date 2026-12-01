@@ -199,8 +199,9 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
 
           {perfil === "EMPRESA" && (emPreAprovacao || leadSelecionado.aprovado_em) ? (
             <div className="mt-3 space-y-2">
-              <label className="text-xs font-medium text-foreground-muted">Data da venda</label>
+              <label htmlFor="lead-data-venda" className="text-xs font-medium text-foreground-muted">Data da venda</label>
               <DatePicker
+                id="lead-data-venda"
                 value={dataAprovacao}
                 max={new Date().toISOString().slice(0, 10)}
                 onChange={(value) => {
@@ -211,13 +212,13 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
               />
               <div className="grid gap-2 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-foreground-muted">Gestor</label>
+                  <label htmlFor="lead-gestor-aprovacao" className="text-xs font-medium text-foreground-muted">Gestor</label>
                   <Select
                     value={gestorIdAprovacao ?? "sem_gestor"}
                     onValueChange={(value) => setGestorIdAprovacao(value === "sem_gestor" ? null : value)}
                     disabled={aprovando || salvando || uploadando || Boolean(leadSelecionado.aprovado_em)}
                   >
-                    <SelectTrigger className="h-10 rounded-xl">
+                    <SelectTrigger id="lead-gestor-aprovacao" className="h-10 rounded-xl">
                       <SelectValue placeholder="Selecione o gestor" />
                     </SelectTrigger>
                     <SelectContent className="max-h-80">
@@ -233,13 +234,13 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
                   </p>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-foreground-muted">Consultor</label>
+                  <label htmlFor="lead-consultor-aprovacao" className="text-xs font-medium text-foreground-muted">Consultor</label>
                   <Select
                     value={consultorIdAprovacao ?? "sem_consultor"}
                     onValueChange={(value) => setConsultorIdAprovacao(value === "sem_consultor" ? null : value)}
                     disabled={aprovando || salvando || uploadando || Boolean(leadSelecionado.aprovado_em)}
                   >
-                    <SelectTrigger className="h-10 rounded-xl">
+                    <SelectTrigger id="lead-consultor-aprovacao" className="h-10 rounded-xl">
                       <SelectValue placeholder="Selecione o consultor" />
                     </SelectTrigger>
                     <SelectContent className="max-h-80">
@@ -300,11 +301,12 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
         <p className="mb-3 text-sm font-semibold text-foreground">Dados editáveis</p>
         <div className="grid gap-3 md:grid-cols-2">
           <div className="space-y-2">
-          <label className="flex items-center gap-2 text-sm font-medium text-foreground">
+          <label htmlFor="lead-nome" className="flex items-center gap-2 text-sm font-medium text-foreground">
             <User className="h-4 w-4 text-success" />
             Nome
           </label>
           <Input
+            id="lead-nome"
             className="h-11 rounded-xl"
             value={leadSelecionado.nome}
             onChange={(e) => onMudarLead({ ...leadSelecionado, nome: e.target.value.trim() })}
@@ -312,11 +314,12 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
           </div>
 
           <div className="space-y-2">
-          <label className="flex items-center gap-2 text-sm font-medium text-foreground">
+          <label htmlFor="lead-telefone" className="flex items-center gap-2 text-sm font-medium text-foreground">
             <Phone className="h-4 w-4 text-success" />
             Telefone
           </label>
           <Input
+            id="lead-telefone"
             className="h-11 rounded-xl"
             value={leadSelecionado.telefone}
             onChange={(e) => onMudarLead({ ...leadSelecionado, telefone: aplicaMascaraTelefoneBr(e.target.value) })}
@@ -330,8 +333,9 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Valor do Consórcio</label>
+            <label htmlFor="lead-valor-consorcio" className="text-sm font-medium text-foreground">Valor do Consórcio</label>
             <Input
+              id="lead-valor-consorcio"
               className="h-11 rounded-xl"
               inputMode="numeric"
               value={leadSelecionado.valor_consorcio ? aplicaMascaraMoedaBr(String(Math.round(leadSelecionado.valor_consorcio * 100))) : ""}
@@ -348,7 +352,7 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
 
           {perfil !== "COLABORADOR" ? (
             <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Responsável</label>
+              <label htmlFor="lead-responsavel" className="text-sm font-medium text-foreground">Responsável</label>
               <Select
                 value={valorResponsavel}
                 onValueChange={(id_funcionario) => {
@@ -356,7 +360,7 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
                   onMudarLead({ ...leadSelecionado, id_funcionario });
                 }}
               >
-                <SelectTrigger className="h-11 rounded-xl">
+                <SelectTrigger id="lead-responsavel" className="h-11 rounded-xl">
                   <SelectValue placeholder="Selecione o responsável" />
                 </SelectTrigger>
                 <SelectContent className="max-h-80">
@@ -374,17 +378,6 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
               <p className="text-xs text-foreground-muted">
                 {obterResumoFuncionario(funcionarioResponsavel)}
               </p>
-              {/* TEMPORÁRIO: botão de teste para GERENTE/EMPRESA */}
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 rounded-xl border-info/30 text-info hover:bg-info/10 hover:text-info"
-                onClick={() => setDialogTransferirAberto(true)}
-                disabled={enviandoTransferencia}
-              >
-                <Send className="mr-1.5 h-3.5 w-3.5" />
-                Transferir Lead (teste)
-              </Button>
             </div>
           ) : transferenciaOrigemSelf ? (
             <div className="space-y-2 rounded-xl border border-info/30 bg-info/5 p-3">
@@ -411,7 +404,7 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
             </div>
           ) : perfil === "COLABORADOR" && !temTransferenciaPendente ? (
             <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Responsável</label>
+              <p className="text-sm font-medium text-foreground">Responsável</p>
               <p className="text-sm text-foreground">{funcionarioResponsavel?.nome ?? "Você"}</p>
               <Button
                 variant="outline"
@@ -427,10 +420,10 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
           ) : null}
 
           <div className="space-y-2">
-            <label className="flex items-center gap-2 text-sm font-medium text-foreground">
+            <p className="flex items-center gap-2 text-sm font-medium text-foreground">
               <Building2 className="h-4 w-4 text-success" />
               PDV / Loja
-            </label>
+            </p>
             <div className="flex min-h-11 items-center rounded-xl border border-border bg-muted px-3 text-sm font-medium text-foreground">
               {leadSelecionado.pdv?.nome ?? "PDV não informado"}
             </div>
@@ -438,8 +431,9 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
         </div>
 
         <div className="mt-3 space-y-2">
-          <label className="text-sm font-medium text-foreground">Observações</label>
+          <label htmlFor="lead-observacoes" className="text-sm font-medium text-foreground">Observações</label>
           <Textarea
+            id="lead-observacoes"
             className="min-h-[100px] rounded-xl"
             value={leadSelecionado.observacoes ?? ""}
             onChange={(e) => onMudarLead({ ...leadSelecionado, observacoes: e.target.value })}
@@ -448,10 +442,10 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
 
         {leadSelecionado.gestores && leadSelecionado.gestores.length > 0 && (
           <div className="mt-3 space-y-2">
-            <label className="flex items-center gap-2 text-sm font-medium text-foreground">
+            <p className="flex items-center gap-2 text-sm font-medium text-foreground">
               <UserCog className="h-4 w-4 text-success" />
               {leadSelecionado.gestores.length > 1 ? "Gestores" : "Gestor"}
-            </label>
+            </p>
             <div className="flex min-h-11 flex-wrap items-center gap-1 rounded-xl border border-border bg-muted px-3 py-2 text-sm font-medium text-foreground">
               {leadSelecionado.gestores.map((g, i) => (
                 <span key={i} className="inline-flex items-center rounded-lg bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
@@ -463,7 +457,7 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
         )}
 
         <div className="mt-4 space-y-3">
-          <label className="flex items-center gap-2 text-sm font-medium text-foreground">
+          <label htmlFor="lead-documento-aprovacao" className="flex items-center gap-2 text-sm font-medium text-foreground">
             <FileText className="h-4 w-4 text-success" />
             Documento de Aprovação
           </label>
@@ -500,7 +494,9 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
               {modoDocumento === "arquivo" ? (
                 <>
                   <input
+                    id="lead-documento-aprovacao"
                     type="file"
+                    aria-label="Documento de aprovação em PDF"
                     accept="application/pdf"
                     className="block w-full rounded-xl border-2 border-dashed border-border p-3 text-sm text-foreground-muted"
                     onChange={(e) => {

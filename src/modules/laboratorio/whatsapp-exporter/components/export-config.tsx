@@ -23,10 +23,11 @@ export function ExportConfigPanel({
   return (
     <div className="flex flex-wrap items-end gap-4">
       <div className="flex-1 space-y-1.5 min-w-[140px]">
-        <label className="text-xs font-medium text-foreground-muted">
+        <label htmlFor="export-chat-limit" className="text-xs font-medium text-foreground-muted">
           Chats a exportar
         </label>
         <Input
+          id="export-chat-limit"
           type="number"
           min={1}
           max={1000}
@@ -40,10 +41,11 @@ export function ExportConfigPanel({
       </div>
 
       <div className="flex-1 space-y-1.5 min-w-[140px]">
-        <label className="text-xs font-medium text-foreground-muted">
+        <label htmlFor="export-messages-per-chat" className="text-xs font-medium text-foreground-muted">
           Mensagens por chat
         </label>
         <Input
+          id="export-messages-per-chat"
           type="number"
           min={1}
           max={100}

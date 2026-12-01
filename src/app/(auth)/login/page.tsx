@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -130,7 +131,7 @@ export default function PaginaLogin() {
         ) : null}
 
         <p className="mt-4 text-sm text-foreground-muted">
-          Sem conta? <a className="font-medium underline" href="/cadastro">Cadastre sua empresa</a>
+          Sem conta? <Link className="font-medium underline" href="/cadastro">Cadastre sua empresa</Link>
         </p>
       </section>
     </main>

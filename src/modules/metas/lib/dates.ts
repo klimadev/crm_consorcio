@@ -66,7 +66,6 @@ export function obterMesReferencia(data: Date): string {
  */
 export function calcularDatasSemana(semana: number, mesReferencia: string): { data_inicio: Date; data_fim: Date } {
   const [ano, mes] = mesReferencia.split("-").map(Number);
-  const primeiroDia = new Date(Date.UTC(ano, mes - 1, 1));
   const ultimoDia = new Date(Date.UTC(ano, mes, 0)); // último dia do mês
 
   const inicioSemana = new Date(Date.UTC(ano, mes - 1, 1 + (semana - 1) * 7));

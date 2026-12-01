@@ -7,7 +7,7 @@ import {
 } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 
-describe(whereLeadsPorPerfil, () => {
+describe("whereLeadsPorPerfil", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -72,10 +72,41 @@ describe(whereLeadsPorPerfil, () => {
       id_pdv: "pdv-1",
     });
 
-    expect(where).toStrictEqual({ 
-      id_empresa: "emp-1", 
-      id_funcionario: { in: ["func-1", "func-2"] } 
+    expect(where).toStrictEqual({
+      id_empresa: "emp-1",
+      id_funcionario: { in: ["func-1", "func-2"] },
     });
+  });
+
+  it("falha fechado para gerente sem PDV", async () => {
+    expect.hasAssertions();
+    const buscarFuncionarios = vi.spyOn(prisma.funcionario, "findMany");
+
+    const where = await whereLeadsPorPerfil({
+      id_usuario: "gerente-1",
+      id_empresa: "emp-1",
+      perfil: "GERENTE",
+      id_pdv: null,
+    });
+
+    expect(where).toStrictEqual({
+      id_empresa: "emp-1",
+      id_funcionario: { in: [] },
+    });
+    expect(buscarFuncionarios).not.toHaveBeenCalled();
+  });
+
+  it("mantem EMPRESA no escopo da empresa mesmo quando o titular possui PDV", async () => {
+    expect.hasAssertions();
+
+    const where = await whereLeadsPorPerfil({
+      id_usuario: "admin-1",
+      id_empresa: "emp-1",
+      perfil: "EMPRESA",
+      id_pdv: "pdv-1",
+    });
+
+    expect(where).toStrictEqual({ id_empresa: "emp-1" });
   });
 });
 

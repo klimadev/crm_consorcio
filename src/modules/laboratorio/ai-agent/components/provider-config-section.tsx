@@ -25,7 +25,7 @@ export function ProviderConfigSection({
   onSave,
   onTest,
   onListModels,
-  loading: externalLoading,
+  loading: _externalLoading,
 }: Props) {
   const [aberto, setAberto] = useState(false);
   const [baseUrl, setBaseUrl] = useState(config?.base_url ?? "https://api.openai.com/v1");
@@ -116,8 +116,9 @@ export function ProviderConfigSection({
       {aberto && (
         <div className="space-y-4 border-t border-border px-4 pb-4 pt-4">
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-foreground-muted">Base URL</label>
+            <label htmlFor="provider-base-url" className="text-xs font-medium text-foreground-muted">Base URL</label>
             <Input
+              id="provider-base-url"
               type="url"
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value)}
@@ -127,8 +128,9 @@ export function ProviderConfigSection({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-foreground-muted">API Key</label>
+            <label htmlFor="provider-api-key" className="text-xs font-medium text-foreground-muted">API Key</label>
             <Input
+              id="provider-api-key"
               type="password"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
@@ -138,9 +140,10 @@ export function ProviderConfigSection({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-foreground-muted">Modelo</label>
+            <label htmlFor="provider-model" className="text-xs font-medium text-foreground-muted">Modelo</label>
             <div className="flex gap-2">
               <Input
+                id="provider-model"
                 type="text"
                 value={model}
                 onChange={(e) => setModel(e.target.value)}

@@ -72,15 +72,16 @@ export const esquemaCadastroEmpresa = z.object({
 });
 
 export const esquemaCriarLead = z.object({
-  nome: z.string().trim().min(2, "Nome do lead deve ter ao menos 2 caracteres."),
+  nome: z.string().trim().min(2, "Nome do lead deve ter ao menos 2 caracteres.").max(200, "Nome do lead muito longo.").describe("Nome completo do lead."),
   telefone: z
     .string()
     .trim()
-    .refine((valor) => valor.replace(/\D/g, "").length >= 10, "Telefone invalido."),
-  valor_consorcio: z.number().positive("Valor do consorcio deve ser maior que zero."),
-  id_estagio: z.string().trim().min(1, "Estagio obrigatorio."),
-  id_funcionario: z.string().trim().min(1, "Funcionario obrigatorio."),
-});
+    .refine((valor) => valor.replace(/\D/g, "").length >= 10, "Telefone invalido.")
+    .describe("Telefone do lead com DDD. Apenas os dígitos são considerados."),
+  valor_consorcio: z.number().positive("Valor do consorcio deve ser maior que zero.").describe("Valor do consórcio em reais."),
+  id_estagio: z.string().min(1, "Estagio invalido.").describe("UUID do estágio inicial do funil."),
+  id_funcionario: z.string().min(1, "Funcionario invalido.").describe("UUID do funcionário responsável pelo lead."),
+}).strict();
 
 export const TIPOS_CAMPO_PRODUTO = [
   "texto",
@@ -95,22 +96,22 @@ export const TIPOS_CAMPO_PRODUTO = [
 ] as const;
 
 export const esquemaOpcaoCampoProduto = z.object({
-  label: z.string().trim().min(1, "Label da opcao obrigatorio."),
-  value: z.string().trim().min(1, "Valor da opcao obrigatorio."),
-});
+  label: z.string().trim().min(1, "Label da opcao obrigatorio.").max(120, "Label da opcao muito longo.").describe("Texto exibido para a opção."),
+  value: z.string().trim().min(1, "Valor da opcao obrigatorio.").max(120, "Valor da opcao muito longo.").describe("Valor usado quando a opção é selecionada."),
+}).strict();
 
 export const esquemaCampoProduto = z.object({
-  id: z.string().trim().min(1, "Identificador do campo obrigatorio."),
-  tipo: z.enum(TIPOS_CAMPO_PRODUTO, { message: "Tipo de campo invalido." }),
-  label: z.string().trim().min(1, "Nome do campo obrigatorio."),
-  obrigatorio: z.boolean().default(false),
-  placeholder: z.string().trim().max(120, "Placeholder muito longo.").optional(),
-  ajuda: z.string().trim().max(240, "Texto de ajuda muito longo.").optional(),
-  opcoes: z.array(esquemaOpcaoCampoProduto).max(50, "Maximo de 50 opcoes.").optional(),
-  largura: z.enum(["sm", "md", "lg", "full"], { message: "Largura invalida." }).default("full"),
-  visivelNoResumo: z.boolean().default(true),
-  ordem: z.number().int().min(0, "Ordem invalida."),
-}).superRefine((campo, ctx) => {
+  id: z.string().trim().min(1, "Identificador do campo obrigatorio.").max(80, "Identificador do campo muito longo.").describe("Identificador único do campo no layout."),
+  tipo: z.enum(TIPOS_CAMPO_PRODUTO, { message: "Tipo de campo invalido." }).describe("Tipo do campo."),
+  label: z.string().trim().min(1, "Nome do campo obrigatorio.").max(120, "Nome do campo muito longo.").describe("Rótulo exibido no formulário."),
+  obrigatorio: z.boolean().default(false).describe("Indica se o campo é obrigatório."),
+  placeholder: z.string().trim().max(120, "Placeholder muito longo.").optional().describe("Texto de exemplo exibido vazio."),
+  ajuda: z.string().trim().max(240, "Texto de ajuda muito longo.").optional().describe("Texto auxiliar exibido abaixo do campo."),
+  opcoes: z.array(esquemaOpcaoCampoProduto).max(50, "Maximo de 50 opcoes.").optional().describe("Opções disponíveis para campos do tipo select."),
+  largura: z.enum(["sm", "md", "lg", "full"], { message: "Largura invalida." }).default("full").describe("Largura do campo no formulário."),
+  visivelNoResumo: z.boolean().default(true).describe("Indica se o campo aparece no resumo do produto."),
+  ordem: z.number().int().min(0, "Ordem invalida.").describe("Posição do campo no layout."),
+}).strict().superRefine((campo, ctx) => {
   if (campo.tipo === "select" && (!campo.opcoes || campo.opcoes.length === 0)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -121,23 +122,23 @@ export const esquemaCampoProduto = z.object({
 });
 
 export const esquemaSchemaLayoutProduto = z.object({
-  versao: z.number().int().min(1).default(1),
-  campos: z.array(esquemaCampoProduto).max(50, "Maximo de 50 campos por produto."),
-});
+  versao: z.number().int().min(1).default(1).describe("Versão do layout do produto."),
+  campos: z.array(esquemaCampoProduto).max(50, "Maximo de 50 campos por produto.").describe("Campos que compõem o formulário do produto."),
+}).strict();
 
 export const esquemaCriarProduto = z.object({
-  nome: z.string().trim().min(2, "Nome do produto deve ter ao menos 2 caracteres."),
-  descricao: z.string().trim().max(1000, "Descricao muito longa.").optional().nullable(),
-  ativo: z.boolean().optional(),
-  schema_layout: esquemaSchemaLayoutProduto,
-});
+  nome: z.string().trim().min(2, "Nome do produto deve ter ao menos 2 caracteres.").max(120, "Nome do produto muito longo.").describe("Nome comercial do produto."),
+  descricao: z.string().trim().max(1000, "Descricao muito longa.").optional().nullable().describe("Descrição opcional do produto."),
+  ativo: z.boolean().optional().describe("Define se o produto pode ser usado em novos leads."),
+  schema_layout: esquemaSchemaLayoutProduto.describe("Layout dinâmico dos dados do produto."),
+}).strict();
 
 export const esquemaAtualizarProduto = z.object({
-  nome: z.string().trim().min(2, "Nome do produto deve ter ao menos 2 caracteres.").optional(),
-  descricao: z.string().trim().max(1000, "Descricao muito longa.").optional().nullable(),
-  ativo: z.boolean().optional(),
-  schema_layout: esquemaSchemaLayoutProduto.optional(),
-}).refine((dados) => (
+  nome: z.string().trim().min(2, "Nome do produto deve ter ao menos 2 caracteres.").max(120, "Nome do produto muito longo.").optional().describe("Nome comercial do produto."),
+  descricao: z.string().trim().max(1000, "Descricao muito longa.").optional().nullable().describe("Descrição opcional do produto."),
+  ativo: z.boolean().optional().describe("Define se o produto pode ser usado em novos leads."),
+  schema_layout: esquemaSchemaLayoutProduto.optional().describe("Layout dinâmico dos dados do produto."),
+}).strict().refine((dados) => (
   dados.nome !== undefined ||
   dados.descricao !== undefined ||
   dados.ativo !== undefined ||
@@ -157,22 +158,22 @@ export const esquemaValorCampoProduto = z.union([
 export const esquemaValoresProduto = z.record(z.string(), esquemaValorCampoProduto);
 
 export const esquemaAnexarProdutoLead = z.object({
-  id_produto: z.string().trim().min(1, "Produto obrigatorio."),
-  valores_layout: esquemaValoresProduto,
-  observacoes: z.string().trim().max(1000, "Observacoes muito longas.").optional().nullable(),
-});
+  id_produto: z.string().min(1, "Produto invalido.").describe("UUID do produto do catálogo."),
+  valores_layout: esquemaValoresProduto.describe("Valores preenchidos conforme o layout do produto."),
+  observacoes: z.string().trim().max(1000, "Observacoes muito longas.").optional().nullable().describe("Observações livres sobre o produto no lead."),
+}).strict();
 
 export const esquemaAtualizarProdutoLead = z.object({
-  valores_layout: esquemaValoresProduto.optional(),
-  observacoes: z.string().trim().max(1000, "Observacoes muito longas.").optional().nullable(),
-}).refine((dados) => dados.valores_layout !== undefined || dados.observacoes !== undefined, {
+  valores_layout: esquemaValoresProduto.optional().describe("Valores preenchidos conforme o layout do produto."),
+  observacoes: z.string().trim().max(1000, "Observacoes muito longas.").optional().nullable().describe("Observações livres sobre o produto no lead."),
+}).strict().refine((dados) => dados.valores_layout !== undefined || dados.observacoes !== undefined, {
   message: "Informe ao menos um campo para atualizar.",
 });
 
 export const esquemaCriarPdv = z.object({
-  nome: z.string().trim().min(1, "Nome do PDV e obrigatorio."),
-  id_whatsapp_instancia: z.string().trim().min(1, "Instancia invalida.").optional(),
-});
+  nome: z.string().trim().min(1, "Nome do PDV e obrigatorio.").max(120, "Nome do PDV muito longo.").describe("Nome do ponto de venda."),
+  id_whatsapp_instancia: z.string().min(1, "Instancia invalida.").optional().describe("UUID da instância de WhatsApp vinculada, se houver."),
+}).strict();
 
 export const esquemaCriarWhatsappInstancia = z.object({
   nome: z.string().trim().min(3, "Nome da instancia precisa ter pelo menos 3 caracteres."),
@@ -193,30 +194,32 @@ export const esquemaExportarWhatsapp = z.object({
 });
 
 export const esquemaAtualizarPdv = z.object({
-  nome: z.string().trim().min(1, "Nome do PDV e obrigatorio.").optional(),
+  nome: z.string().trim().min(1, "Nome do PDV e obrigatorio.").max(120, "Nome do PDV muito longo.").optional().describe("Nome do ponto de venda."),
   id_whatsapp_instancia: z
-    .union([z.string().trim().min(1, "Instancia invalida."), z.null()])
-    .optional(),
-}).refine((dados) => dados.nome !== undefined || dados.id_whatsapp_instancia !== undefined, {
+    .union([z.string().min(1, "Instancia invalida."), z.null()])
+    .optional()
+    .describe("UUID da instância de WhatsApp vinculada; use null para desvincular."),
+}).strict().refine((dados) => dados.nome !== undefined || dados.id_whatsapp_instancia !== undefined, {
   message: "Informe ao menos um campo para atualizar.",
 });
 
 export const esquemaMoverLead = z.object({
   id_estagio: z.preprocess(
     (valor) => (typeof valor === "string" ? valor : ""),
-    z.string().trim().min(1, "Destino obrigatorio."),
-  ),
-  motivo_perda: z.string().trim().optional(),
-});
+    z.string().min(1, "Destino obrigatorio."),
+  ).describe("UUID do estágio de destino."),
+  motivo_perda: z.string().trim().max(1000, "Motivo da perda muito longo.").optional().describe("Motivo obrigatório ao mover para um estágio de perda."),
+}).strict();
 
 export const esquemaAprovarLead = z.object({
   data_aprovacao: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Data de aprovacao invalida. Use o formato YYYY-MM-DD.")
-    .optional(),
-  gestor_id: z.string().trim().min(1, "Gestor invalido.").optional().nullable(),
-  consultor_id: z.string().trim().min(1, "Consultor invalido.").optional().nullable(),
-}).superRefine((dados, ctx) => {
+    .optional()
+    .describe("Data da aprovação em YYYY-MM-DD; não pode estar no futuro."),
+  gestor_id: z.string().min(1, "Gestor invalido.").optional().nullable().describe("UUID do gestor que aprovou o lead."),
+  consultor_id: z.string().min(1, "Consultor invalido.").optional().nullable().describe("UUID do consultor responsável pela aprovação."),
+}).strict().superRefine((dados, ctx) => {
   if (!dados.data_aprovacao) return;
 
   const dataAprovacao = new Date(`${dados.data_aprovacao}T12:00:00.000Z`);
@@ -241,41 +244,51 @@ export const esquemaAprovarLead = z.object({
 });
 
 export const esquemaRedistribuirLeadsEmAtendimento = z.object({
-  modo: z.enum(["indefinidos", "parados"]).default("indefinidos"),
-  limite: z.coerce.number().int().min(1, "Limite minimo de 1 lead.").max(500, "Limite maximo de 500 leads por execucao.").optional(),
-  id_pdv: z.string().trim().min(1, "PDV invalido.").optional(),
-});
+  modo: z.enum(["indefinidos", "parados"]).default("indefinidos").describe("Critério dos leads a redistribuir."),
+  limite: z.coerce.number().int().min(1, "Limite minimo de 1 lead.").max(500, "Limite maximo de 500 leads por execucao.").optional().describe("Quantidade máxima de leads processados."),
+  id_pdv: z.string().min(1, "PDV invalido.").optional().describe("Restringe a redistribuição a um PDV."),
+}).strict();
 
 export const esquemaAtualizarLead = z
   .object({
-    nome: z.string().trim().min(2, "Nome deve ter pelo menos 2 caracteres.").max(200, "Nome muito longo.").optional(),
-    observacoes: z.string().trim().max(5000, "Observacoes muito longas.").nullable().optional(),
+    nome: z.string().trim().min(2, "Nome deve ter pelo menos 2 caracteres.").max(200, "Nome muito longo.").optional().describe("Nome completo do lead."),
+    observacoes: z.string().trim().max(5000, "Observacoes muito longas.").nullable().optional().describe("Observações livres sobre o lead."),
     telefone: z
       .string()
       .trim()
       .refine((valor) => valor.replace(/\D/g, "").length >= 10, "Telefone invalido.")
-      .optional(),
-    valor_consorcio: z.union([z.number().min(0, "Valor do consorcio não pode ser negativo."), z.null()]).optional(),
-    motivo_perda: z.string().trim().max(1000, "Motivo da perda muito longo.").nullable().optional(),
+      .optional()
+      .describe("Telefone do lead com DDD."),
+    valor_consorcio: z.union([z.number().min(0, "Valor do consorcio não pode ser negativo."), z.null()]).optional().describe("Valor do consórcio em reais; null limpa o valor."),
+    motivo_perda: z.string().trim().max(1000, "Motivo da perda muito longo.").nullable().optional().describe("Motivo da perda do lead."),
     documento_aprovacao_url: z
       .string()
       .trim()
       .refine(
         (valor) => {
-          if (!valor) return true; // Permite null para remoção de documento
-          if (valor.startsWith("/")) return true;
-          return z.string().url().safeParse(valor).success;
+          const caminhoUpload = /^\/uploads\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.pdf$/i;
+          if (caminhoUpload.test(valor)) return true;
+          try {
+            const url = new URL(valor);
+            return (url.protocol === "https:" || url.protocol === "http:") &&
+              caminhoUpload.test(url.pathname) && !url.search && !url.hash;
+          } catch {
+            return false;
+          }
         },
         "URL do documento invalida.",
       )
       .nullable()
-      .optional(),
-    id_funcionario: z.string().trim().min(1, "Funcionario obrigatorio.").optional(),
+      .optional()
+      .describe("URL do PDF de aprovação armazenado em /uploads."),
+    id_funcionario: z.string().min(1, "Funcionario invalido.").optional().describe("UUID do funcionário responsável."),
     data_venda: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/, "Data de venda invalida. Use o formato YYYY-MM-DD.")
-      .optional(),
+      .optional()
+      .describe("Data da venda em YYYY-MM-DD."),
   })
+  .strict()
   .superRefine((dados, ctx) => {
     if (!dados.data_venda) return;
 
@@ -514,32 +527,35 @@ export const esquemaAtualizarPendencia = z.object({
 });
 
 export const esquemaGerarParcelas = z.object({
-  id_lead: z.string().trim().min(1, "Lead obrigatório."),
-  valor_parcela: z.number().positive("Valor da parcela deve ser maior que zero."),
-  quantidade_parcelas: z.number().int().min(1, "Quantidade mínima de 1 parcela.").max(360, "Quantidade máxima de 360 parcelas."),
+  id_lead: z.string().min(1, "Lead invalido.").describe("UUID do lead dono do plano."),
+  valor_parcela: z.number().positive("Valor da parcela deve ser maior que zero.").max(1_000_000_000, "Valor da parcela muito alto.").describe("Valor de cada parcela em reais."),
+  quantidade_parcelas: z.number().int().min(1, "Quantidade mínima de 1 parcela.").max(360, "Quantidade máxima de 360 parcelas.").describe("Número total de parcelas."),
   data_primeiro_vencimento: z
     .string()
     .trim()
     .min(1, "Data do primeiro vencimento obrigatória.")
-    .refine((valor) => !Number.isNaN(new Date(valor).getTime()), "Data do primeiro vencimento inválida."),
-});
+    .refine((valor) => !Number.isNaN(new Date(valor).getTime()), "Data do primeiro vencimento inválida.")
+    .describe("Data do primeiro vencimento em YYYY-MM-DD."),
+}).strict();
 
 export const esquemaPagarParcela = z.object({
   data_pagamento: z
     .string()
     .trim()
     .min(1, "Data de pagamento obrigatória.")
-    .refine((valor) => !Number.isNaN(new Date(valor).getTime()), "Data de pagamento inválida."),
-});
+    .refine((valor) => !Number.isNaN(new Date(valor).getTime()), "Data de pagamento inválida.")
+    .describe("Data efetiva do pagamento em YYYY-MM-DD."),
+}).strict();
 
 export const esquemaAtualizarParcela = z
   .object({
-    valor: z.number().positive("Valor da parcela deve ser maior que zero.").optional(),
+    valor: z.number().positive("Valor da parcela deve ser maior que zero.").max(1_000_000_000, "Valor da parcela muito alto.").optional().describe("Novo valor da parcela em reais."),
     data_vencimento: z
       .string()
       .trim()
       .refine((valor) => !valor || !Number.isNaN(new Date(valor).getTime()), "Data de vencimento inválida.")
-      .optional(),
+      .optional()
+      .describe("Nova data de vencimento em YYYY-MM-DD."),
     data_pagamento: z
       .union([
         z
@@ -549,12 +565,15 @@ export const esquemaAtualizarParcela = z
           .refine((valor) => !Number.isNaN(new Date(valor).getTime()), "Data de pagamento inválida."),
         z.null(),
       ])
-      .optional(),
+      .optional()
+      .describe("Data de pagamento em YYYY-MM-DD; null remove o pagamento."),
     observacao_cobranca: z
       .union([z.string().trim().max(500, "Observação muito longa."), z.null()])
-      .optional(),
-    status: z.enum(["AGUARDANDO", "ATRASADA", "PAGA"]).optional(),
+      .optional()
+      .describe("Observação de cobrança; null limpa a observação."),
+    status: z.enum(["AGUARDANDO", "ATRASADA", "PAGA"]).optional().describe("Status financeiro da parcela."),
   })
+  .strict()
   .refine(
     (dados) =>
       dados.valor !== undefined ||
@@ -589,20 +608,20 @@ export const esquemaAtualizarParcela = z
   });
 
 export const esquemaCancelarParcela = z.object({
-  modo: z.enum(["PONTUAL", "SUBSEQUENTES"]),
-  motivo: z.string().trim().max(500, "Motivo muito longo.").optional(),
-  data_cancelamento: z.string().datetime().optional(),
-});
+  modo: z.enum(["PONTUAL", "SUBSEQUENTES"]).describe("PONTUAL cancela só esta parcela; SUBSEQUENTES cancela esta e as futuras."),
+  motivo: z.string().trim().max(500, "Motivo muito longo.").optional().describe("Motivo do cancelamento."),
+  data_cancelamento: z.string().datetime().optional().describe("Data e hora do cancelamento em ISO 8601."),
+}).strict();
 
 export const esquemaReabrirParcela = z.object({}).strict();
 
 export const esquemaListarRecebimentos = z.object({
-  busca: z.string().trim().optional(),
-  data_inicial: z.string().trim().optional(),
-  data_final: z.string().trim().optional(),
-  id_pdv: z.string().trim().optional(),
-  id_funcionario: z.string().trim().optional(),
-});
+  busca: z.string().trim().max(200, "Busca muito longa.").optional().describe("Busca textual por lead ou cliente."),
+  data_inicial: z.string().trim().max(40).optional().describe("Data inicial do filtro em YYYY-MM-DD."),
+  data_final: z.string().trim().max(40).optional().describe("Data final do filtro em YYYY-MM-DD."),
+  id_pdv: z.string().min(1, "PDV invalido.").optional().describe("Restringe a um PDV."),
+  id_funcionario: z.string().min(1, "Funcionario invalido.").optional().describe("Restringe a um funcionário."),
+}).strict();
 
 export const CARGOS_EQUIPE = ["COLABORADOR", "GERENTE", "ADMINISTRADOR"] as const;
 export const TIPOS_META = ["PDV"] as const;
@@ -622,32 +641,35 @@ const schemaDataMeta = z
 const schemaEscopoMetaOpcional = z
   .string()
   .trim()
+  .min(1, "Escopo invalido.")
   .optional()
+  .describe("UUID do PDV ou funcionário do escopo; vazio usa o escopo atual.")
   .transform((valor) => {
     if (!valor) return undefined;
     return valor;
   });
 
-const schemaSemanaDoMes = z.coerce.number().int().min(1).max(4);
+const schemaSemanaDoMes = z.coerce.number().int().min(1).max(4).describe("Semana do mês, de 1 a 4.");
 
 const schemaBaseNovaMeta = z.object({
-  titulo: z.string().trim().min(2, "Informe um titulo para a meta.").max(80, "Titulo muito longo."),
-  tipo: z.enum(TIPOS_META, { message: "Tipo de meta invalido." }),
-  tipo_meta: z.enum(TIPOS_META_VALOR, { message: "Indicador de meta invalido." }),
-  origem_resultado: z.enum(ORIGENS_RESULTADO_META, { message: "Origem de resultado invalida." }).default("PAGAMENTOS"),
-  cadencia: z.enum(CADENCIAS_META, { message: "Cadencia invalida." }).default("SEMANAL_MES"),
-  recorrencia: z.enum(RECORRENCIAS_META, { message: "Recorrencia invalida." }).default("PONTUAL"),
-  criar_periodos_automaticamente: z.boolean().default(false),
-  dividir_mensal_em_semanas: z.boolean().default(false),
-  estagio_ganho_min_ordem: z.coerce.number().int().min(1).max(99).optional(),
-  alvo: z.coerce.number().positive("O alvo deve ser maior que zero."),
-  periodo: z.enum(PERIODOS_META, { message: "Periodo invalido." }),
-  data_inicio: schemaDataMeta,
-  data_fim: schemaDataMeta,
+  titulo: z.string().trim().min(2, "Informe um titulo para a meta.").max(80, "Titulo muito longo.").describe("Título exibido para a meta."),
+  tipo: z.enum(TIPOS_META, { message: "Tipo de meta invalido." }).describe("Escopo da meta."),
+  tipo_meta: z.enum(TIPOS_META_VALOR, { message: "Indicador de meta invalido." }).describe("Indicador medido: valor financeiro ou volume."),
+  origem_resultado: z.enum(ORIGENS_RESULTADO_META, { message: "Origem de resultado invalida." }).default("PAGAMENTOS").describe("Origem dos resultados considerados."),
+  cadencia: z.enum(CADENCIAS_META, { message: "Cadencia invalida." }).default("SEMANAL_MES").describe("Cadência de acompanhamento da meta."),
+  recorrencia: z.enum(RECORRENCIAS_META, { message: "Recorrencia invalida." }).default("PONTUAL").describe("Recorrência da meta."),
+  criar_periodos_automaticamente: z.boolean().default(false).describe("Cria os períodos da meta automaticamente."),
+  dividir_mensal_em_semanas: z.boolean().default(false).describe("Divide metas mensais em semanas."),
+  estagio_ganho_min_ordem: z.coerce.number().int().min(1).max(99).optional().describe("Ordem mínima do estágio considerado como ganho."),
+  alvo: z.coerce.number().positive("O alvo deve ser maior que zero.").describe("Valor ou volume alvo da meta."),
+  periodo: z.enum(PERIODOS_META, { message: "Periodo invalido." }).describe("Periodicidade da meta."),
+  data_inicio: schemaDataMeta.describe("Data inicial em YYYY-MM-DD."),
+  data_fim: schemaDataMeta.describe("Data final em YYYY-MM-DD."),
   semana_do_mes: schemaSemanaDoMes.optional(),
   id_pdv: schemaEscopoMetaOpcional,
   id_funcionario: schemaEscopoMetaOpcional,
-});
+}).strict();
+
 
 export const schemaCriarMeta = schemaBaseNovaMeta
   .superRefine((dados, ctx) => {
@@ -720,76 +742,77 @@ export const schemaCriarMeta = schemaBaseNovaMeta
 
 export const schemaAtualizarMeta = z
   .object({
-    titulo: z.string().trim().min(2, "Informe um titulo para a meta.").max(80, "Titulo muito longo.").optional(),
-    tipo_meta: z.enum(TIPOS_META_VALOR, { message: "Indicador de meta invalido." }).optional(),
-    origem_resultado: z.enum(ORIGENS_RESULTADO_META, { message: "Origem de resultado invalida." }).optional(),
-    cadencia: z.enum(CADENCIAS_META, { message: "Cadencia invalida." }).optional(),
-    recorrencia: z.enum(RECORRENCIAS_META, { message: "Recorrencia invalida." }).optional(),
-    criar_periodos_automaticamente: z.boolean().optional(),
-    dividir_mensal_em_semanas: z.boolean().optional(),
-    estagio_ganho_min_ordem: z.coerce.number().int().min(1).max(99).optional(),
-    alvo: z.coerce.number().positive("O alvo deve ser maior que zero.").optional(),
-    periodo: z.enum(PERIODOS_META, { message: "Periodo invalido." }).optional(),
-    data_inicio: schemaDataMeta.optional(),
-    data_fim: schemaDataMeta.optional(),
+    titulo: z.string().trim().min(2, "Informe um titulo para a meta.").max(80, "Titulo muito longo.").optional().describe("Título exibido para a meta."),
+    tipo_meta: z.enum(TIPOS_META_VALOR, { message: "Indicador de meta invalido." }).optional().describe("Indicador medido: valor financeiro ou volume."),
+    origem_resultado: z.enum(ORIGENS_RESULTADO_META, { message: "Origem de resultado invalida." }).optional().describe("Origem dos resultados considerados."),
+    cadencia: z.enum(CADENCIAS_META, { message: "Cadencia invalida." }).optional().describe("Cadência de acompanhamento da meta."),
+    recorrencia: z.enum(RECORRENCIAS_META, { message: "Recorrencia invalida." }).optional().describe("Recorrência da meta."),
+    criar_periodos_automaticamente: z.boolean().optional().describe("Cria os períodos da meta automaticamente."),
+    dividir_mensal_em_semanas: z.boolean().optional().describe("Divide metas mensais em semanas."),
+    estagio_ganho_min_ordem: z.coerce.number().int().min(1).max(99).optional().describe("Ordem mínima do estágio considerado como ganho."),
+    alvo: z.coerce.number().positive("O alvo deve ser maior que zero.").optional().describe("Valor ou volume alvo da meta."),
+    periodo: z.enum(PERIODOS_META, { message: "Periodo invalido." }).optional().describe("Periodicidade da meta."),
+    data_inicio: schemaDataMeta.optional().describe("Data inicial em YYYY-MM-DD."),
+    data_fim: schemaDataMeta.optional().describe("Data final em YYYY-MM-DD."),
     semana_do_mes: schemaSemanaDoMes.optional(),
     id_pdv: schemaEscopoMetaOpcional,
   })
+  .strict()
   .refine((dados) => Object.keys(dados).length > 0, {
     message: "Informe ao menos um campo para atualizar.",
   });
 
 export const schemaListarMetas = z.object({
-  id_pdv: z.string().trim().optional(),
-  ativo: z.enum(["true", "false"]).optional(),
-});
+  id_pdv: z.string().min(1, "PDV invalido.").optional().describe("UUID do PDV; vazio usa o escopo atual."),
+  ativo: z.enum(["true", "false"]).optional().describe("Filtra metas ativas ou inativas."),
+}).strict();
 
 export const schemaRankingMetas = z.object({
-  periodo: z.string().trim().optional(),
-  id_pdv: z.string().trim().optional(),
-});
+  periodo: z.string().trim().max(40).optional().describe("Período do ranking."),
+  id_pdv: z.string().min(1, "PDV invalido.").optional().describe("UUID do PDV; vazio usa o escopo atual."),
+}).strict();
 
 export const schemaValidarTetoMeta = schemaCriarMeta.extend({
-  id_meta_atual: z.string().trim().optional(),
+  id_meta_atual: z.string().min(1, "Meta invalida.").optional().describe("UUID da meta atual ao editar."),
 });
 
 export const schemaCriarTemplateMeta = z.never();
 
 export const schemaAtualizarFuncionario = z.object({
-  nome: z.string().trim().min(2, "Nome deve ter ao menos 2 caracteres."),
-  email: z.string().trim().email("E-mail invalido.").optional().or(z.literal("")),
-  cargo: z.enum(CARGOS_EQUIPE, { message: "Cargo invalido." }),
-  id_pdv: z.string().trim().min(1, "PDV obrigatorio."),
-});
+  nome: z.string().trim().min(2, "Nome deve ter ao menos 2 caracteres.").max(200, "Nome muito longo.").describe("Nome completo do funcionário."),
+  email: z.string().trim().email("E-mail invalido.").optional().or(z.literal("")).describe("E-mail de login do funcionário."),
+  cargo: z.enum(CARGOS_EQUIPE, { message: "Cargo invalido." }).describe("Cargo do funcionário."),
+  id_pdv: z.string().min(1, "PDV invalido.").describe("UUID do PDV do funcionário."),
+}).strict();
 
 export const schemaInativarFuncionario = z.object({
-  id_funcionario_destino: z.string().trim().min(1, "Destino obrigatorio."),
-  observacao: z.string().trim().max(500, "Observacao muito longa.").optional(),
-});
+  id_funcionario_destino: z.string().min(1, "Destino obrigatorio.").describe("UUID do funcionário que receberá os leads."),
+  observacao: z.string().trim().max(500, "Observacao muito longa.").optional().describe("Motivo ou observação da inativação."),
+}).strict();
 
 export const schemaListarFuncionarios = z.object({
-  busca: z.string().trim().optional(),
-  status: z.enum(["TODOS", "ATIVO", "INATIVO"]).default("TODOS"),
-  cargo: z.enum(["TODOS", ...CARGOS_EQUIPE]).default("TODOS"),
-  id_pdv: z.string().trim().optional(),
-  ordenar_por: z.enum(["nome", "email", "cargo", "status", "pdv", "criado_em"]).default("nome"),
-  direcao: z.enum(["asc", "desc"]).default("asc"),
-  pagina: z.coerce.number().int().min(1).default(1),
-  por_pagina: z.coerce.number().int().min(1).max(100).default(20),
-});
+  busca: z.string().trim().max(200, "Busca muito longa.").optional().describe("Busca por nome, e-mail ou cargo."),
+  status: z.enum(["TODOS", "ATIVO", "INATIVO"]).default("TODOS").describe("Filtra por status."),
+  cargo: z.enum(["TODOS", ...CARGOS_EQUIPE]).default("TODOS").describe("Filtra por cargo."),
+  id_pdv: z.string().min(1, "PDV invalido.").optional().describe("Filtra por PDV."),
+  ordenar_por: z.enum(["nome", "email", "cargo", "status", "pdv", "criado_em"]).default("nome").describe("Campo de ordenação."),
+  direcao: z.enum(["asc", "desc"]).default("asc").describe("Direção da ordenação."),
+  pagina: z.coerce.number().int().min(1).default(1).describe("Página solicitada."),
+  por_pagina: z.coerce.number().int().min(1).max(100).default(20).describe("Itens por página, até 100."),
+}).strict();
 
 export const schemaAlterarSenhaFuncionario = z.object({
-  senha: z.string().min(6, "Senha precisa ter ao menos 6 caracteres.").max(100, "Senha muito longa."),
-});
+  senha: z.string().min(6, "Senha precisa ter ao menos 6 caracteres.").max(100, "Senha muito longa.").describe("Nova senha do funcionário."),
+}).strict();
 
 export const schemaAcaoLoteFuncionarios = z.object({
-  ids: z.array(z.string().trim().min(1)).min(1, "Selecione ao menos um colaborador."),
-  acao: z.enum(["ATIVAR", "INATIVAR", "ALTERAR_CARGO", "ALTERAR_PDV"]),
-  cargo: z.enum(CARGOS_EQUIPE).optional(),
-  id_pdv: z.string().trim().optional(),
-  id_funcionario_destino: z.string().trim().optional(),
-  observacao: z.string().trim().max(500, "Observacao muito longa.").optional(),
-});
+  ids: z.array(z.string().min(1, "Funcionario invalido.")).min(1, "Selecione ao menos um colaborador.").max(500, "Máximo de 500 funcionários por lote.").describe("UUIDs dos funcionários selecionados."),
+  acao: z.enum(["ATIVAR", "INATIVAR", "ALTERAR_CARGO", "ALTERAR_PDV"]).describe("Ação aplicada a todos os selecionados."),
+  cargo: z.enum(CARGOS_EQUIPE).optional().describe("Novo cargo quando a ação é ALTERAR_CARGO."),
+  id_pdv: z.string().min(1, "PDV invalido.").optional().describe("Novo PDV quando a ação é ALTERAR_PDV."),
+  id_funcionario_destino: z.string().min(1, "Destino obrigatorio.").optional().describe("Funcionário que recebe leads ao inativar."),
+  observacao: z.string().trim().max(500, "Observacao muito longa.").optional().describe("Observação do lote."),
+}).strict();
 
 export type AcaoLoteFuncionarios = z.infer<typeof schemaAcaoLoteFuncionarios>;
 
@@ -858,12 +881,12 @@ export const esquemaWhatsappChatSendAudio = z.object({
 // ============================================
 
 export const esquemaCriarTransferencia = z.object({
-  id_funcionario_destino: z.string().trim().min(1, "Destinatario obrigatorio."),
-});
+  id_funcionario_destino: z.string().min(1, "Destinatario invalido.").describe("UUID do colaborador que receberá o lead."),
+}).strict();
 
 export const esquemaResponderTransferencia = z.object({
-  acao: z.enum(["ACEITAR", "RECUSAR"], { message: "Acao deve ser ACEITAR ou RECUSAR." }),
-});
+  acao: z.enum(["ACEITAR", "RECUSAR"], { message: "Acao deve ser ACEITAR ou RECUSAR." }).describe("Resposta à transferência."),
+}).strict();
 
 // ============================================
 // Login como (impersonação de funcionário)

@@ -1,35 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
-import { exigirSessao, respostaSemPermissao } from "@/lib/permissoes";
-import { calcularProgressoMeta, metaInclude, podeVisualizarMeta, prismaMetas, type MetaComRelacionamentos } from "@/lib/metas";
-import { notFound } from "@/lib/api/http";
+import { NextRequest } from "next/server";
+import { exigirSessao } from "@/lib/permissoes";
+import { contextoHttp, respostaOperacao } from "@/lib/api/operacao-http";
+import { metasOperacoes } from "@/modules/metas/server/operacoes";
 
-type Params = {
-  params: Promise<{ id: string }>;
-};
-
-export async function GET(request: NextRequest, { params }: Params) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await exigirSessao(request);
-  if (auth.erro) {
-    return auth.erro;
-  }
-
-  const { id } = await params;
-  const meta = (await prismaMetas.meta.findFirst({
-    where: {
-      id,
-      id_empresa: auth.sessao.id_empresa,
-    },
-    include: metaInclude,
-  })) as MetaComRelacionamentos | null;
-
-  if (!meta) {
-    return notFound("Meta nao encontrada.");
-  }
-
-  if (!podeVisualizarMeta(auth.sessao, meta)) {
-    return respostaSemPermissao();
-  }
-
-  const progresso = await calcularProgressoMeta(meta);
-  return NextResponse.json(progresso);
+  if (auth.erro) return auth.erro;
+  return respostaOperacao(await metasOperacoes.progresso.executar(contextoHttp(auth.sessao), { id: (await params).id }));
 }

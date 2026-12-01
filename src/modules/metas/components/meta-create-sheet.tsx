@@ -36,12 +36,6 @@ type Props = {
   erro: string | null;
 };
 
-const TIPOS_META = [
-  { value: "VALOR", label: "Valor", origem: "PAGAMENTOS" },
-  { value: "VALOR", label: "Valor fechado", origem: "FECHADOS" },
-  { value: "VOLUME", label: "Volume fechado", origem: "FECHADOS" },
-] as const;
-
 export function MetaCreateSheet({
   aberto,
   onClose,
@@ -185,13 +179,13 @@ export function MetaCreateSheet({
             <div className="space-y-4">
               {/* Equipe */}
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Equipe</label>
+                <label htmlFor="meta-equipe" className="text-sm font-medium text-foreground">Equipe</label>
                 <Select
                   value={idEquipe}
                   onValueChange={setIdEquipe}
                   disabled={isEdicao}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="meta-equipe">
                     <SelectValue placeholder="Selecione a equipe" />
                   </SelectTrigger>
                   <SelectContent>
@@ -206,10 +200,11 @@ export function MetaCreateSheet({
 
               {/* Título (opcional) — ajuda a diferenciar múltiplas metas na mesma semana */}
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor="meta-titulo" className="text-sm font-medium text-foreground">
                   Título <span className="text-foreground-muted font-normal">(opcional)</span>
                 </label>
                 <Input
+                  id="meta-titulo"
                   type="text"
                   placeholder="Ex: Meta de faturamento"
                   value={titulo}
@@ -222,7 +217,7 @@ export function MetaCreateSheet({
 
               {/* Tipo de meta */}
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Tipo de medição</label>
+                <label htmlFor="meta-tipo" className="text-sm font-medium text-foreground">Tipo de medição</label>
                 <Select
                   value={`${tipoMeta}_${origem}`}
                   onValueChange={(val) => {
@@ -231,7 +226,7 @@ export function MetaCreateSheet({
                     setOrigem(or);
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="meta-tipo">
                     <SelectValue placeholder="Selecione o tipo" />
                   </SelectTrigger>
                   <SelectContent>
@@ -244,12 +239,12 @@ export function MetaCreateSheet({
 
               {/* Semana */}
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">Semana do mês</label>
+                <label htmlFor="meta-semana" className="text-sm font-medium text-foreground">Semana do mês</label>
                 <Select
                   value={semana ? String(semana) : ""}
                   onValueChange={(v) => setSemana(Number(v))}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="meta-semana">
                     <SelectValue placeholder="Selecione a semana" />
                   </SelectTrigger>
                   <SelectContent>
@@ -264,7 +259,7 @@ export function MetaCreateSheet({
 
               {/* Alvo */}
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor="meta-alvo" className="text-sm font-medium text-foreground">
                   {tipoMeta === "VOLUME" ? "Quantidade de contratos" : "Valor alvo"}
                 </label>
                 <div className="relative">
@@ -272,6 +267,7 @@ export function MetaCreateSheet({
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted">R$</span>
                   )}
                   <Input
+                    id="meta-alvo"
                     type="text"
                     inputMode="numeric"
                     placeholder={tipoMeta === "VOLUME" ? "Ex: 10" : "Ex: 25000"}

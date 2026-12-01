@@ -20,12 +20,10 @@ export function MetasPage({ perfil, id_pdv, modo }: Props) {
   const vm = useMetasModule({ perfil, id_pdv, modo });
 
   const [sheetEquipe, setSheetEquipe] = useState("");
-  const [sheetSemana, setSheetSemana] = useState(1);
   const [sheetAbertaPorSlot, setSheetAbertaPorSlot] = useState(false);
 
-  const handleCriarMeta = (equipe: string, semana: number) => {
+  const handleCriarMeta = (equipe: string, _semana: number) => {
     setSheetEquipe(equipe);
-    setSheetSemana(semana);
     setSheetAbertaPorSlot(true);
     vm.abrirNovaMeta();
   };
@@ -33,7 +31,6 @@ export function MetasPage({ perfil, id_pdv, modo }: Props) {
   // Mescla sheet aberta por slot ou por botão
   const sheetAberta = vm.wizardAberto;
   const sheetEquipeFinal = sheetAbertaPorSlot ? sheetEquipe : (vm.equipeSelecionada ?? "");
-  const sheetSemanaFinal = sheetAbertaPorSlot ? sheetSemana : 1;
 
   const handleCloseSheet = () => {
     setSheetAbertaPorSlot(false);

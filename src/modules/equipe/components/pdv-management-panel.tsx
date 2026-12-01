@@ -130,7 +130,7 @@ export function PdvManagementPanel({ vm, drawerNovoPdvAberto, setDrawerNovoPdvAb
 
               <div className="flex items-start justify-between gap-2">
                 {emEdicao ? (
-                  <div className="flex flex-1 flex-col gap-2" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex flex-1 flex-col gap-2">
                     <Input
                       value={nomeEdicao}
                       onChange={(e) => setNomeEdicao(e.target.value)}
@@ -178,12 +178,10 @@ export function PdvManagementPanel({ vm, drawerNovoPdvAberto, setDrawerNovoPdvAb
                   </div>
                 ) : (
                   <>
-                    <div
-                      className="flex-1"
+                    <button
+                      type="button"
+                      className="flex-1 text-left"
                       onClick={() => handleCardClick(pdv.id)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleCardClick(pdv.id); }}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -210,21 +208,14 @@ export function PdvManagementPanel({ vm, drawerNovoPdvAberto, setDrawerNovoPdvAb
                           <span>{pdv.alerta_configuracao?.mensagem ?? "Sem instância WhatsApp vinculada."}</span>
                         </div>
                       )}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleCardClick(pdv.id);
-                        }}
-                        className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-border/60 bg-muted/40 px-3 py-1.5 text-xs font-semibold text-foreground-muted transition-all hover:border-info/30 hover:bg-info/10 hover:text-info group-hover:border-info/20"
-                      >
+                      <span className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-border/60 bg-muted/40 px-3 py-1.5 text-xs font-semibold text-foreground-muted transition-all hover:border-info/30 hover:bg-info/10 hover:text-info group-hover:border-info/20">
                         Gerenciar equipe
                         <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                      </button>
-                    </div>
+                      </span>
+                    </button>
 
                     {editavel && (
-                      <div className="flex shrink-0 gap-1" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex shrink-0 gap-1">
                         <button
                           type="button"
                           className="flex h-8 w-8 items-center justify-center rounded-lg text-foreground-muted opacity-0 transition-all hover:bg-muted hover:text-foreground group-hover:opacity-100"
@@ -304,8 +295,9 @@ export function PdvManagementPanel({ vm, drawerNovoPdvAberto, setDrawerNovoPdvAb
 
           <form onSubmit={aoCriarPdv} className="mt-6 space-y-4 px-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-foreground">Nome do PDV</label>
+              <label htmlFor="novo-pdv-nome" className="text-sm font-medium text-foreground">Nome do PDV</label>
               <Input
+                id="novo-pdv-nome"
                 name="nome"
                 placeholder="Ex.: Centro Comercial"
                 required

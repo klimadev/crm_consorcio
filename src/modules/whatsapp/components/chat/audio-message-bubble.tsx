@@ -641,6 +641,7 @@ export function AudioMessageBubble({
           ref={audioRef}
           src={audioUrl ?? undefined}
           preload="metadata"
+          aria-label="Mensagem de áudio"
           onTimeUpdate={handleTimeUpdate}
           onLoadedMetadata={handleLoadedMetadata}
           onEnded={handleEnded}
@@ -661,7 +662,9 @@ export function AudioMessageBubble({
               activeAudioElement = null;
             }
           }}
-        />
+        >
+          <track kind="captions" />
+        </audio>
       </div>
     </div>
   );

@@ -270,7 +270,11 @@ export function AudioRecorder({ disabled, sending, onSend, onCancel }: Props) {
         </Button>
       </div>
 
-      {audioUrl && <audio ref={audioRef} src={audioUrl} className="hidden" />}
+      {audioUrl && (
+        <audio ref={audioRef} src={audioUrl} className="hidden" aria-label="Prévia do áudio gravado">
+          <track kind="captions" />
+        </audio>
+      )}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   BarChart3,
+  Bot,
   WalletCards,
   LayoutGrid,
   Menu,
@@ -165,6 +166,7 @@ export function SidebarPrincipal({ sessao, dadosUsuario }: Props) {
     {
       titulo: "SISTEMA",
       itens: [
+        { href: "/agentes", label: "Agentes MCP", icon: Bot },
         ...(sessao.perfil === "EMPRESA" || sessao.perfil === "GERENTE"
           ? [{ href: "/whatsapp", label: "WhatsApp", icon: MessageCircle, tourTarget: TOUR_TARGETS.sidebarWhatsapp }]
           : []),
@@ -405,8 +407,8 @@ export function SidebarPrincipal({ sessao, dadosUsuario }: Props) {
 
         {sidebarAberta && (
           <div className="fixed inset-0 z-50 lg:hidden">
-            <div className="absolute inset-0 bg-black/50" onClick={() => setSidebarAberta(false)} />
-            <div className="absolute left-0 top-0 h-full w-80 max-w-[85vw] p-4" role="dialog" aria-modal="true" aria-label="Menu principal">
+            <button type="button" tabIndex={-1} aria-label="Fechar menu" className="absolute inset-0 bg-black/50" onClick={() => setSidebarAberta(false)} />
+            <dialog open className="absolute left-0 top-0 m-0 h-full max-h-none w-80 max-w-[85vw] border-0 bg-transparent p-4" aria-modal="true" aria-label="Menu principal">
               <button
                 ref={closeButtonRef}
                 type="button"
@@ -418,7 +420,7 @@ export function SidebarPrincipal({ sessao, dadosUsuario }: Props) {
                 <X className="h-4 w-4 text-foreground" />
               </button>
               {conteudoSidebar}
-            </div>
+            </dialog>
           </div>
         )}
       </aside>

@@ -4,9 +4,6 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
-  experimental: {
-    turbopackFileSystemCacheForBuild: true,
-  },
 };
 
 export default nextConfig;

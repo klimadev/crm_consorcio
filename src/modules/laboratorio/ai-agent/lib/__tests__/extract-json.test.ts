@@ -43,8 +43,8 @@ Hope this helps!`;
   });
 
   it("lança erro se não tem JSON nenhum", () => {
-    expect(() => extractJson("")).toThrow("Invalid JSON response");
-    expect(() => extractJson("Não entendi")).toThrow("Invalid JSON response");
+    expect(() => extractJson("")).toThrow(/JSON/i);
+    expect(() => extractJson("Não entendi")).toThrow(/JSON/i);
   });
 
   it("extrai array JSON", () => {

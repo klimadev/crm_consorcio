@@ -102,9 +102,10 @@ export function MetaCreationWizard({ vm }: MetaCreationWizardProps) {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <label className="space-y-2 rounded-[24px] border border-border bg-muted p-4 md:col-span-2">
+        <label htmlFor="meta-titulo" className="space-y-2 rounded-[24px] border border-border bg-muted p-4 md:col-span-2">
           <span className="flex items-center gap-2 text-sm font-semibold text-foreground"><Tag className="h-4 w-4 text-success" /> Titulo</span>
           <Input
+            id="meta-titulo"
             value={formulario.titulo}
             placeholder="Ex.: Semana 1, Fechamento de abril, Campanha premium"
             className="h-12 rounded-2xl border-border bg-background-surface"
@@ -112,10 +113,10 @@ export function MetaCreationWizard({ vm }: MetaCreationWizardProps) {
           />
         </label>
 
-        <label className="space-y-2 rounded-[24px] border border-border bg-muted p-4">
+        <label htmlFor="meta-equipe" className="space-y-2 rounded-[24px] border border-border bg-muted p-4">
           <span className="flex items-center gap-2 text-sm font-semibold text-foreground"><Flag className="h-4 w-4 text-success" /> Equipe</span>
           <Select value={formulario.id_pdv} onValueChange={(value) => atualizarCampo("id_pdv", value)}>
-            <SelectTrigger className="h-12 rounded-2xl border-border bg-background-surface">
+            <SelectTrigger id="meta-equipe" className="h-12 rounded-2xl border-border bg-background-surface">
               <SelectValue placeholder="Selecione a equipe" />
             </SelectTrigger>
             <SelectContent>
@@ -126,10 +127,10 @@ export function MetaCreationWizard({ vm }: MetaCreationWizardProps) {
           </Select>
         </label>
 
-        <label className="space-y-2 rounded-[24px] border border-border bg-muted p-4">
+        <label htmlFor="meta-medicao" className="space-y-2 rounded-[24px] border border-border bg-muted p-4">
           <span className="flex items-center gap-2 text-sm font-semibold text-foreground"><Target className="h-4 w-4 text-success" /> Medicao</span>
           <Select value={formulario.medicao} onValueChange={(value) => atualizarCampo("medicao", value as MetaMedicao)}>
-            <SelectTrigger className="h-12 rounded-2xl border-border bg-background-surface">
+            <SelectTrigger id="meta-medicao" className="h-12 rounded-2xl border-border bg-background-surface">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -140,14 +141,14 @@ export function MetaCreationWizard({ vm }: MetaCreationWizardProps) {
           </Select>
         </label>
 
-        <label className="space-y-2 rounded-[24px] border border-border bg-muted p-4">
+        <label htmlFor="meta-periodo" className="space-y-2 rounded-[24px] border border-border bg-muted p-4">
           <span className="flex items-center gap-2 text-sm font-semibold text-foreground"><CalendarDays className="h-4 w-4 text-success" /> Periodo</span>
           <Select value={formulario.periodo} onValueChange={(value) => {
             const periodo = value as PeriodoMeta;
             atualizarCampo("periodo", periodo);
             atualizarCampo("data_fim", normalizarFimPorPeriodo(formulario.data_inicio, periodo));
           }}>
-            <SelectTrigger className="h-12 rounded-2xl border-border bg-background-surface">
+            <SelectTrigger id="meta-periodo" className="h-12 rounded-2xl border-border bg-background-surface">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -160,9 +161,10 @@ export function MetaCreationWizard({ vm }: MetaCreationWizardProps) {
           </Select>
         </label>
 
-        <label className="space-y-2 rounded-[24px] border border-border bg-muted p-4">
+        <label htmlFor="meta-alvo" className="space-y-2 rounded-[24px] border border-border bg-muted p-4">
           <span className="flex items-center gap-2 text-sm font-semibold text-foreground"><TrendingUp className="h-4 w-4 text-success" /> Alvo</span>
           <Input
+            id="meta-alvo"
             value={formulario.alvo}
             inputMode="numeric"
             placeholder={formulario.medicao === "VOLUME_FECHADOS" ? "Ex.: 12" : "Ex.: 25.000,00"}
@@ -185,9 +187,10 @@ export function MetaCreationWizard({ vm }: MetaCreationWizardProps) {
         </label>
 
         <div className="grid gap-4 rounded-[24px] border border-border bg-muted p-4 sm:grid-cols-2">
-          <label className="space-y-2">
+          <label htmlFor="meta-data-inicio" className="space-y-2">
             <span className="flex items-center gap-2 text-sm font-semibold text-foreground"><CalendarDays className="h-4 w-4 text-success" /> Inicio</span>
             <Input
+              id="meta-data-inicio"
               type="date"
               value={formulario.data_inicio}
             className="h-12 rounded-2xl border-border bg-background-surface"
@@ -201,9 +204,10 @@ export function MetaCreationWizard({ vm }: MetaCreationWizardProps) {
             />
           </label>
 
-          <label className="space-y-2">
+          <label htmlFor="meta-data-fim" className="space-y-2">
             <span className="flex items-center gap-2 text-sm font-semibold text-foreground"><CalendarDays className="h-4 w-4 text-success" /> Fim</span>
             <Input
+              id="meta-data-fim"
               type="date"
               value={formulario.data_fim}
               className="h-12 rounded-2xl border-border bg-background-surface"

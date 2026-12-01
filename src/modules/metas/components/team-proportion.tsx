@@ -13,7 +13,6 @@ export function TeamProportion({ proporcao, className }: Props) {
   if (proporcao.length === 0) return null;
 
   const total = proporcao.reduce((acc, p) => acc + p.percentual, 0) || 1;
-  const maxNomeLen = Math.max(...proporcao.map((p) => p.nome.length));
 
   return (
     <div className={cn("space-y-2", className)}>

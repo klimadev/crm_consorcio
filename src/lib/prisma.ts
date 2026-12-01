@@ -1,6 +1,8 @@
-import { PrismaClient } from "@prisma/client";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { Prisma, PrismaClient } from "@prisma/client";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+const transacaoAtual = new AsyncLocalStorage<Prisma.TransactionClient>();
 
 const isEdgeRuntime = process.env.NEXT_RUNTIME === "edge";
 
@@ -8,7 +10,7 @@ function isSqlite() {
   return (process.env.DATABASE_URL ?? "").includes("file:");
 }
 
-export const prisma =
+const clientePrisma =
   globalForPrisma.prisma ??
   new PrismaClient({
     log: ["error"],
@@ -16,6 +18,52 @@ export const prisma =
       timeout: 30000,
     },
   });
+
+/**
+ * Mantém os handlers de domínio no client da transação ativa, inclusive os
+ * que abrem transações aninhadas. Fora desse escopo, usa o client normal.
+ */
+export const prisma = new Proxy(clientePrisma, {
+  get(_cliente, propriedade) {
+    const transacao = transacaoAtual.getStore();
+    if (!transacao) {
+      const valor = Reflect.get(clientePrisma, propriedade, clientePrisma) as unknown;
+      return typeof valor === "function" ? valor.bind(clientePrisma) : valor;
+    }
+    if (propriedade === "$transaction") {
+      return (operacao: unknown) => typeof operacao === "function"
+        ? operacao(transacao)
+        : Promise.all(operacao as unknown[]);
+    }
+    const valor = Reflect.get(transacao, propriedade, transacao) as unknown;
+    return typeof valor === "function" ? valor.bind(transacao) : valor;
+  },
+}) as PrismaClient;
+
+export function executarComTransacaoPrisma<T>(
+  transacao: Prisma.TransactionClient,
+  operacao: () => Promise<T>,
+): Promise<T> {
+  return transacaoAtual.run(transacao, operacao);
+}
+
+/** Executa o domínio de verdade e aborta a transação somente após obter o resultado. */
+export async function executarEmDryRunPrisma<T>(operacao: () => Promise<T>): Promise<T> {
+  if (transacaoAtual.getStore()) return operacao();
+
+  const rollback = Symbol("DRY_RUN_ROLLBACK");
+  let resultado!: T;
+  try {
+    await clientePrisma.$transaction(async (transacao) => {
+      resultado = await transacaoAtual.run(transacao, operacao);
+      throw rollback;
+    });
+  } catch (erro) {
+    if (erro === rollback) return resultado;
+    throw erro;
+  }
+  throw new Error("Transação dry-run terminou sem rollback explícito.");
+}
 
 let sqliteOptimizationsPromise: Promise<void> | undefined;
 
@@ -103,5 +151,5 @@ if (!isEdgeRuntime) {
 }
 
 if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
+  globalForPrisma.prisma = clientePrisma;
 }

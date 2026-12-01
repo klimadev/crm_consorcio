@@ -225,6 +225,14 @@ export async function whereLeadsPorPerfil(sessao: SessaoToken) {
     };
   }
 
+  // GERENTE sem PDV não possui escopo de leads; nunca usar o fallback de EMPRESA.
+  if (sessao.perfil === "GERENTE") {
+    return {
+      id_empresa: sessao.id_empresa,
+      id_funcionario: { in: [] },
+    };
+  }
+
   // EMPRESA: sees all company leads
   return { id_empresa: sessao.id_empresa };
 }

@@ -9,8 +9,8 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   return <div className={cn("flex flex-col space-y-1.5 p-6", className)} {...props} />;
 }
 
-function CardTitle({ className, ...props }: React.ComponentProps<"h3">) {
-  return <h3 className={cn("text-lg font-semibold leading-tight tracking-tight text-foreground", className)} {...props} />;
+function CardTitle({ className, children, ...props }: React.ComponentProps<"h3">) {
+  return <h3 className={cn("text-lg font-semibold leading-tight tracking-tight text-foreground", className)} {...props}>{children}</h3>;
 }
 
 function CardDescription({ className, ...props }: React.ComponentProps<"p">) {

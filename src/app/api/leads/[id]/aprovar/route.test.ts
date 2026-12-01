@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/permissoes", () => ({
-  exigirSessao: vi.fn(),
-  podeAprovarLead: vi.fn(),
-  podeGerenciarRecursoNoPdv: vi.fn(),
+  exigirSessao: vi.fn<any>(),
+  podeAprovarLead: vi.fn<any>(),
+  podeGerenciarRecursoNoPdv: vi.fn<any>(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     lead: {
-      findFirst: vi.fn(),
-      update: vi.fn(),
+      findFirst: vi.fn<any>(),
+      update: vi.fn<any>(),
     },
   },
 }));

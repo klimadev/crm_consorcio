@@ -27,10 +27,17 @@ export function MediaLightbox({ src, alt, onClose }: Props) {
   }, [handleKeyDown]);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 animate-in fade-in duration-200"
-      onClick={onClose}
+    <dialog
+      open
+      aria-label="Visualização da imagem"
+      className="fixed inset-0 z-50 m-0 flex h-screen w-screen max-h-none max-w-none items-center justify-center border-0 bg-black/80 p-4 animate-in fade-in duration-200"
     >
+      <button
+        type="button"
+        className="absolute inset-0 h-full w-full cursor-default"
+        onClick={onClose}
+        aria-label="Fechar visualização"
+      />
       <button
         type="button"
         className="absolute top-4 right-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors"
@@ -43,9 +50,8 @@ export function MediaLightbox({ src, alt, onClose }: Props) {
       <img
         src={src}
         alt={alt ?? "Imagem ampliada"}
-        className="max-h-[90vh] max-w-[90vw] rounded-lg object-contain animate-in zoom-in-95 duration-200"
-        onClick={(e) => e.stopPropagation()}
+        className="relative max-h-[90vh] max-w-[90vw] rounded-lg object-contain animate-in zoom-in-95 duration-200"
       />
-    </div>
+    </dialog>
   );
 }

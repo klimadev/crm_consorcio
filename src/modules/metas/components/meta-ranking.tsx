@@ -41,10 +41,6 @@ function getBarColor(percentual: number): string {
   return "#ef4444"; // destructive/red
 }
 
-function getBarOpacity(percentual: number, isComparison: boolean): number {
-  return isComparison ? 0.4 : 0.85;
-}
-
 function posicaoIcone(posicao: number) {
   if (posicao === 1) return <Crown className="h-4 w-4 text-yellow-500" />;
   if (posicao === 2) return <TrendingUp className="h-4 w-4 text-gray-400" />;
@@ -53,7 +49,7 @@ function posicaoIcone(posicao: number) {
 }
 
 /** Tooltip customizado do recharts */
-function ChartTooltip({ active, payload, label }: { active: boolean; payload: { payload: RankingItem } | null; label: string }) {
+function ChartTooltip({ active, payload }: { active: boolean; payload: { payload: RankingItem } | null }) {
   if (!active || !payload?.length) return null;
   const item = payload[0]?.payload;
   if (!item) return null;

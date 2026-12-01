@@ -58,18 +58,20 @@ export function EquipeBulkActions({ vm }: EquipeBulkActionsProps) {
           )}
         >
           {/* Barra compacta */}
-          <div
-            className="flex cursor-pointer items-center justify-between px-4 py-3"
-            onClick={() => setExpandido(!expandido)}
-          >
-            <div className="flex items-center gap-3">
+          <div className="flex cursor-pointer items-center justify-between px-4 py-3">
+            <button
+              type="button"
+              className="flex flex-1 items-center gap-3 text-left"
+              onClick={() => setExpandido(!expandido)}
+              aria-expanded={expandido}
+            >
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-info/10">
                 <Check className="h-4 w-4 text-info" />
               </div>
               <p className="text-sm font-medium text-foreground">
                 <span className="font-semibold text-info">{vm.idsSelecionados.length}</span> selecionados
               </p>
-            </div>
+            </button>
 
             <div className="flex items-center gap-2">
               {expandido ? null : (

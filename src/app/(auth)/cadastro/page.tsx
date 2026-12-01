@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,7 +89,7 @@ setErro(null);
         </form>
 
         <p className="mt-4 text-sm text-foreground-muted">
-          Ja possui conta? <a className="font-medium underline" href="/login">Fazer login</a>
+          Ja possui conta? <Link className="font-medium underline" href="/login">Fazer login</Link>
         </p>
       </section>
     </main>

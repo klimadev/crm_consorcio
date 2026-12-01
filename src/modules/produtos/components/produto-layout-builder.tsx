@@ -45,6 +45,7 @@ export function ProdutoLayoutBuilder(props: ProdutoLayoutBuilderProps) {
           <div className="space-y-2">
             {camposOrdenados.map((campo, indice) => {
               const expandido = campoExpandidoId === campo.id;
+              const campoBaseId = `campo-${campo.id}`;
 
               return (
               <div key={campo.id} className={cn("rounded-lg border border-border bg-background-surface", expandido ? "ring-1 ring-emerald-200" : "")}> 
@@ -52,6 +53,7 @@ export function ProdutoLayoutBuilder(props: ProdutoLayoutBuilderProps) {
                   type="button" 
                   className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-muted transition-colors"
                   onClick={() => setCampoExpandidoId(expandido ? null : campo.id)}
+                  aria-label={`Expandir ou recolher campo ${indice + 1}`}
                 >
                   <div className="flex items-center gap-3">
                     <div className="flex h-8 w-8 items-center justify-center rounded bg-muted text-foreground-muted">
@@ -76,8 +78,9 @@ export function ProdutoLayoutBuilder(props: ProdutoLayoutBuilderProps) {
                 {expandido && (
                   <div className="space-y-4 border-t border-border p-4">
                     <div className="space-y-2">
-                      <label className="text-xs font-medium uppercase text-foreground-muted">Nome do campo</label>
+                      <label htmlFor={`${campoBaseId}-nome`} className="text-xs font-medium uppercase text-foreground-muted">Nome do campo</label>
                       <Input 
+                        id={`${campoBaseId}-nome`}
                         value={campo.label} 
                         onChange={(event) => onAtualizarCampo(campo.id, { label: event.target.value })} 
                         placeholder="Ex.: Valor da parcela" 
@@ -85,9 +88,9 @@ export function ProdutoLayoutBuilder(props: ProdutoLayoutBuilderProps) {
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-xs font-medium uppercase text-foreground-muted">Tipo de resposta</label>
+                      <label htmlFor={`${campoBaseId}-tipo`} className="text-xs font-medium uppercase text-foreground-muted">Tipo de resposta</label>
                       <Select value={campo.tipo} onValueChange={(value) => onAtualizarCampo(campo.id, { tipo: value, opcoes: value === "select" ? campo.opcoes ?? [{ label: "Opção 1", value: "opcao-1" }] : undefined })}>
-                        <SelectTrigger>
+                        <SelectTrigger id={`${campoBaseId}-tipo`}>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -106,8 +109,9 @@ export function ProdutoLayoutBuilder(props: ProdutoLayoutBuilderProps) {
 
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <label className="text-xs font-medium uppercase text-foreground-muted">Exemplo</label>
+                        <label htmlFor={`${campoBaseId}-exemplo`} className="text-xs font-medium uppercase text-foreground-muted">Exemplo</label>
                         <Input
+                          id={`${campoBaseId}-exemplo`}
                           value={campo.placeholder ?? ""}
                           onChange={(event) => onAtualizarCampo(campo.id, { placeholder: event.target.value })}
                           placeholder="Ajuda o time"
@@ -115,8 +119,9 @@ export function ProdutoLayoutBuilder(props: ProdutoLayoutBuilderProps) {
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-xs font-medium uppercase text-foreground-muted">Ajuda</label>
+                        <label htmlFor={`${campoBaseId}-ajuda`} className="text-xs font-medium uppercase text-foreground-muted">Ajuda</label>
                         <Input 
+                          id={`${campoBaseId}-ajuda`}
                           value={campo.ajuda ?? ""} 
                           onChange={(event) => onAtualizarCampo(campo.id, { ajuda: event.target.value })} 
                           placeholder="Instrução curta" 
@@ -126,8 +131,9 @@ export function ProdutoLayoutBuilder(props: ProdutoLayoutBuilderProps) {
 
                     {campo.tipo === "select" && (
                       <div className="space-y-2">
-                        <label className="text-xs font-medium uppercase text-foreground-muted">Opções (uma por vírgula)</label>
+                        <label htmlFor={`${campoBaseId}-opcoes`} className="text-xs font-medium uppercase text-foreground-muted">Opções (uma por vírgula)</label>
                         <Input
+                          id={`${campoBaseId}-opcoes`}
                           value={(campo.opcoes ?? []).map((opcao) => opcao.label).join(", ")}
                           onChange={(event) => {
                             const opcoes = event.target.value

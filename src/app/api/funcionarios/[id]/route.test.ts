@@ -4,14 +4,14 @@ vi.mock("@/lib/permissoes", async () => {
   const atual = await vi.importActual<typeof import("@/lib/permissoes")>("@/lib/permissoes");
   return {
     ...atual,
-    exigirSessao: vi.fn(),
+    exigirSessao: vi.fn<any>(),
   };
 });
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     funcionario: {
-      findFirst: vi.fn(),
+      findFirst: vi.fn<any>(),
     },
   },
 }));

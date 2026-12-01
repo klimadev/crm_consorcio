@@ -45,6 +45,7 @@ function EtapaCard({
         "w-full rounded-lg border-0 bg-transparent px-4 py-3 text-left transition-colors",
         atual && "bg-emerald-50"
       )}
+      aria-label={`Ir para etapa ${indice + 1}: ${etapa.titulo}`}
     >
       <div className="flex items-center gap-4">
         <div className={cn(
@@ -100,8 +101,9 @@ export function ModuloProdutoWizard({ produtoInicial }: ProdutoWizardPageProps) 
         <Card className="border-border">
           <CardContent className="pt-6 space-y-6">
             <div className="space-y-3">
-              <label className="text-sm font-medium text-slate-700">Nome do Produto</label>
+              <label htmlFor="produto-nome" className="text-sm font-medium text-slate-700">Nome do Produto</label>
               <Input
+                id="produto-nome"
                 value={wizard.form.nome}
                 onChange={(event) => wizard.atualizarForm({ nome: event.target.value })}
                 placeholder="Ex.: Consórcio Auto Premium"
@@ -110,8 +112,9 @@ export function ModuloProdutoWizard({ produtoInicial }: ProdutoWizardPageProps) 
             </div>
 
             <div className="space-y-3">
-              <label className="text-sm font-medium text-slate-700">Descrição Interna</label>
+              <label htmlFor="produto-descricao" className="text-sm font-medium text-slate-700">Descrição Interna</label>
               <Textarea
+                id="produto-descricao"
                 value={wizard.form.descricao}
                 onChange={(event) => wizard.atualizarForm({ descricao: event.target.value })}
                 placeholder="Ex.: Use quando o lead pedir simulação com prazo, valor e observações comerciais."
@@ -120,9 +123,10 @@ export function ModuloProdutoWizard({ produtoInicial }: ProdutoWizardPageProps) 
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-slate-700">Status</label>
+              <label htmlFor="produto-status-ativo" className="text-sm font-medium text-slate-700">Status</label>
               <div className="grid grid-cols-2 gap-3">
                 <Button
+                  id="produto-status-ativo"
                   type="button"
                   variant={wizard.form.ativo ? "default" : "outline"}
                   className={cn(

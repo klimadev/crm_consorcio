@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
 import { formatarPreviewMensagem } from "@/lib/whatsapp-utils";
-import { whereLeadsPorPerfil } from "@/lib/permissoes";
 import {
   buscarConnectionStatus,
   buscarLeadComAcesso,
@@ -55,11 +54,6 @@ type StreamEventPayload = {
   cursor?: string | null;
   temMais?: boolean;
   ts?: string;
-};
-
-type StreamEvent = {
-  event: string;
-  data: StreamEventPayload;
 };
 
 type Subscriber = {
