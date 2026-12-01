@@ -25,7 +25,13 @@ const schemaTools = z.array(z.object({
   nome: z.string().trim().min(1),
   versao: z.number().int().positive(),
 }).strict()).max(100);
-const schemaAutonomia = z.object({}).strict();
+const schemaAutonomia = z.object({
+  read: z.enum(["AUTONOMA", "APROVAR"]).optional(),
+  write: z.enum(["AUTONOMA", "APROVAR"]).optional(),
+  sensitive: z.enum(["AUTONOMA", "APROVAR"]).optional(),
+  destructive: z.enum(["AUTONOMA", "APROVAR"]).optional(),
+  financial_write: z.enum(["AUTONOMA", "APROVAR"]).optional(),
+}).strict();
 const schemaNome = z.string().trim().min(2, "Informe um nome com ao menos 2 caracteres.").max(80);
 const schemaInstrucoes = z.string().trim().min(1, "Informe as instruções do agente.").max(30_000);
 const schemaCampos = z.object({
@@ -99,8 +105,16 @@ export type AgenteRow = {
 };
 
 
-export function autonomiaDoAgente(valor: string | unknown | null | undefined): Record<string, never> {
-  return {};
+export function autonomiaDoAgente(valor: string | unknown | null | undefined): Record<string, "AUTONOMA" | "APROVAR"> {
+  // Safe defaults: read/write are always AUTONOMA; sensitive/destructive/financial are always APROVAR
+  // This enforces security regardless of input
+  return {
+    read: "AUTONOMA",
+    write: "AUTONOMA",
+    sensitive: "APROVAR",
+    destructive: "APROVAR",
+    financial_write: "APROVAR",
+  };
 }
 export function toolsDoAgente(valor: string): ToolAgente[] {
   try {
@@ -183,7 +197,7 @@ function serializarAgente(agente: AgenteRow, contexto: ContextoOperacao) {
     descricao: agente.descricao ?? "",
     instrucoes: agente.instrucoes,
     modelo_recomendado: agente.modelo_recomendado ?? "",
-    tools: toolsDoAgente(agente.tools_json),
+    tools: toolsValidas ? toolsDoAgente(agente.tools_json) : [],
     autonomia: autonomiaDoAgente(agente.autonomia),
     modo: agente.modo as ModoAgente,
     visibilidade: agente.visibilidade as VisibilidadeAgente,

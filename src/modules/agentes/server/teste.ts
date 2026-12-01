@@ -37,6 +37,7 @@ export type ChamadaTesteAgente = {
   chaveIdempotencia?: string;
   aprovacaoId?: string;
   idAgenteVersao: string | null;
+  autonomia?: "AUTONOMA" | "APROVAR";
 };
 
 /**
@@ -113,6 +114,9 @@ export async function testarAgente(
         ? "APROVACAO_NECESSARIA"
         : "ERRO";
 
+    const autonomia = JSON.parse(agente.autonomia);
+    const decisao = escrita ? (autonomia.write === "AUTONOMA" ? "AUTONOMA" : "APROVAR") : "AUTONOMA";
+
     return {
       ok: true,
       dados: {
@@ -120,7 +124,7 @@ export async function testarAgente(
           tool: definicao.nome,
           dry_run: parsed.data.dry_run,
           resultado: resultadoTeste,
-          decisao: "AUTONOMA",
+          decisao,
           detalhes: redigirDadosSensiveis(
             resultado.ok
               ? resultado.dados

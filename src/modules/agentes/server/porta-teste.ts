@@ -25,13 +25,18 @@ import {
 import type { ChamadaTesteAgente, PortaTesteAgente } from "./teste";
 
 function dadosAuditoria(chamada: ChamadaTesteAgente): DadosAuditoriaMcp {
+  const autonomia = chamada.autonomia ?? "APROVAR";
+  let decisao: DadosAuditoriaMcp["decisao"] = "PERMITIDA";
+  if (chamada.dryRun && autonomia === "APROVAR") {
+    decisao = "APROVACAO_NECESSARIA";
+  }
   return {
     tool: chamada.nome,
     versaoTool: chamada.versao,
     metodo: "agentes/teste",
     categoria: chamada.categoria,
     idAgenteVersao: chamada.idAgenteVersao,
-    decisao: "PERMITIDA",
+    decisao,
     dryRun: chamada.dryRun,
   };
 }
@@ -124,6 +129,63 @@ async function executarEscritaReal(
 
   const aprovacao = dadosAprovacao(chamada);
   if (!chamada.dryRun && !aprovacao) return naoEncontrado("Tool não encontrada.");
+
+  const autonomia = chamada.autonomia ?? "APROVAR";
+  if (!chamada.dryRun && autonomia === "AUTONOMA") {
+    // Autonomy is AUTONOMA - skip approval and execute directly
+    return executarMutacaoAuditada(
+      chamada.contexto,
+      dadosAuditoria(chamada),
+      async (tx: Prisma.TransactionClient) => {
+        const executarDominio = async () => {
+          return executarToolMcp({
+            registro: REGISTRO_MCP,
+            nome: chamada.nome,
+            contexto: chamada.contexto,
+            args: chamada.argumentos,
+            dryRun: chamada.dryRun,
+          });
+        };
+        if (!chamada.chaveIdempotencia || !chamada.contexto.id_chave_api) {
+          return executarDominio();
+        }
+        const idempotente = await executarComIdempotenciaMcp(
+          tx,
+          chamada.contexto,
+          {
+            chave: chamada.chaveIdempotencia,
+            operacao: {
+              tool: chamada.nome,
+              versaoTool: chamada.versao,
+              idAgente: chamada.contexto.id_agente,
+              idAgenteVersao: chamada.idAgenteVersao,
+              argumentos: chamada.argumentos,
+            },
+          },
+          executarDominio,
+        );
+        return idempotente.resultado;
+      },
+      { dryRun: chamada.dryRun },
+    );
+  }
+
+  // Autonomy requires approval - check if we have existing approval
+  if (!chamada.dryRun && autonomia === "APROVAR") {
+    if (chamada.aprovacaoId) {
+      // Has existing approval - proceed to execute with approval consumption
+      // This will be handled in the try block below
+    } else {
+      // No approval - request it
+      const solicitacao = await solicitarAprovacaoMcp(chamada.contexto, aprovacao!);
+      return {
+        ok: false,
+        codigo: "APROVACAO_NECESSARIA",
+        erro: "Aprovação necessária para executar esta operação.",
+        detalhes: { solicitacao_id: solicitacao.id },
+      };
+    }
+  }
 
   try {
     const resultado = await executarMutacaoAuditada(
