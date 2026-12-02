@@ -152,6 +152,12 @@ export async function gerarPlanoParcelas(
 
   const quantidadeTotalPlano = parcelasExistentes + dados.quantidade_parcelas;
   const proximoNumeroParcela = (maiorNumeroParcela._max.numero_parcela ?? 0) + 1;
+  const numeroFinal = proximoNumeroParcela + dados.quantidade_parcelas - 1;
+
+  if (quantidadeTotalPlano > 12 || numeroFinal > 12) {
+    return falha("VALIDACAO", "O plano nao pode exceder 12 parcelas (P2-P12).");
+  }
+
   const datas = gerarDatasVencimento(new Date(dados.data_primeiro_vencimento), dados.quantidade_parcelas);
   const parcelasParaCriar = datas.map((dataVencimento, indice) => ({
     id_empresa: contexto.id_empresa,
@@ -208,6 +214,12 @@ export async function atualizarPlanoParcelas(
 
   const quantidadeTotalPlano = parcelasExistentes - parcelasPendentes + dados.quantidade_parcelas;
   const proximoNumeroParcela = (maiorNumeroParcela._max.numero_parcela ?? 0) + 1;
+  const numeroFinal = proximoNumeroParcela + dados.quantidade_parcelas - 1;
+
+  if (quantidadeTotalPlano > 12 || numeroFinal > 12) {
+    return falha("VALIDACAO", "O plano nao pode exceder 12 parcelas (P2-P12).");
+  }
+
   const datas = gerarDatasVencimento(new Date(dados.data_primeiro_vencimento), dados.quantidade_parcelas);
   const parcelasParaCriar = datas.map((dataVencimento, indice) => ({
     id_empresa: contexto.id_empresa,

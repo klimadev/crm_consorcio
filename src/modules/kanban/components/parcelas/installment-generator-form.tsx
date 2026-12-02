@@ -106,7 +106,7 @@ export function InstallmentGeneratorForm({
             id="gerador-quantidade-parcelas"
             type="number"
             min={1}
-            max={360}
+          max={12}
             value={quantidadeParcelas}
             onChange={(event) => onQuantidadeParcelasChange(event.target.value)}
             placeholder="Ex.: 60"

@@ -529,7 +529,7 @@ export const esquemaAtualizarPendencia = z.object({
 export const esquemaGerarParcelas = z.object({
   id_lead: z.string().min(1, "Lead invalido.").describe("UUID do lead dono do plano."),
   valor_parcela: z.number().positive("Valor da parcela deve ser maior que zero.").max(1_000_000_000, "Valor da parcela muito alto.").describe("Valor de cada parcela em reais."),
-  quantidade_parcelas: z.number().int().min(1, "Quantidade mínima de 1 parcela.").max(360, "Quantidade máxima de 360 parcelas.").describe("Número total de parcelas."),
+  quantidade_parcelas: z.number().int().min(1, "Quantidade mínima de 1 parcela.").max(12, "Quantidade máxima de 12 parcelas (P2-P12).").describe("Número total de parcelas."),
   data_primeiro_vencimento: z
     .string()
     .trim()
@@ -621,6 +621,11 @@ export const esquemaListarRecebimentos = z.object({
   data_final: z.string().trim().max(40).optional().describe("Data final do filtro em YYYY-MM-DD."),
   id_pdv: z.string().min(1, "PDV invalido.").optional().describe("Restringe a um PDV."),
   id_funcionario: z.string().min(1, "Funcionario invalido.").optional().describe("Restringe a um funcionário."),
+  aba: z.enum(["a_vencer", "em_atraso", "inadimplencia"]).optional().describe("Aba de cobranca; ausente preserva o comportamento atual."),
+  mes_referencia: z.string().trim().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mes de referencia invalido. Use YYYY-MM.").optional().describe("Competencia de vencimento em YYYY-MM."),
+  aging: z.enum(["1_30", "31_60", "61_mais"]).optional().describe("Envelhecimento de atraso; apenas aba em_atraso."),
+  pagina: z.coerce.number().int().min(1, "Pagina deve ser maior ou igual a 1.").default(1).describe("Pagina atual, minimo 1."),
+  por_pagina: z.coerce.number().int().min(1, "Por pagina deve ser maior ou igual a 1.").max(100, "Por pagina no maximo 100.").default(50).describe("Itens por pagina, de 1 a 100."),
 }).strict();
 
 export const CARGOS_EQUIPE = ["COLABORADOR", "GERENTE", "ADMINISTRADOR"] as const;

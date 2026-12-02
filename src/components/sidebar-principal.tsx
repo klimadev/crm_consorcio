@@ -18,6 +18,7 @@ import {
   MessageCircle,
   ChevronDown,
   FlaskConical,
+  HandCoins,
 } from "lucide-react";
 import { BotaoSair } from "@/components/botao-sair";
 import { SessaoToken } from "@/lib/tipos";
@@ -148,6 +149,7 @@ export function SidebarPrincipal({ sessao, dadosUsuario }: Props) {
         { href: "/chat", label: "Chat", icon: MessageSquare, badge: "Beta" },
         { href: "/kanban", label: "Leads", icon: LayoutGrid, tourTarget: TOUR_TARGETS.sidebarKanban },
         ...(sessao.perfil === "EMPRESA" ? [{ href: "/recebimentos", label: "Recebimentos", icon: WalletCards }] : []),
+        ...(sessao.perfil === "EMPRESA" ? [{ href: "/recebimentos-2", label: "Recebimentos 2", icon: HandCoins }] : []),
         ...(sessao.perfil !== "COLABORADOR"
           ? [
               {

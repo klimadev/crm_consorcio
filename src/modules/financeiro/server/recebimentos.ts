@@ -1,11 +1,13 @@
 import type { Prisma } from "@prisma/client";
 import type { ContextoOperacao, ResultadoOperacao } from "@/lib/dominio";
-import type { FiltrosRecebimentos, RecebimentosResposta } from "@/lib/api/recebimentos";
+import type { CobrancaRecebimentos, FiltrosRecebimentos, RecebimentosResposta } from "@/lib/api/recebimentos";
 import { prisma } from "@/lib/prisma";
 import { esquemaListarRecebimentos } from "@/lib/validacoes";
 import { inicioDoDia } from "@/lib/financeiro/parcelas";
 import { montarCarteira } from "@/lib/financeiro/carteira";
 import { gravarCacheRecebimentos, lerCacheRecebimentos } from "@/lib/financeiro/cache-recebimentos";
+import { classificarCobranca } from "@/lib/financeiro/cobranca";
+import { buscarParcelasCobranca } from "@/lib/financeiro/cobranca-servico";
 import {
   consultarBucketsMensais,
   consultarCarteiraPorLead,
@@ -42,6 +44,15 @@ export async function obterRecebimentos(
     filtros.data_final ?? "",
     filtros.id_funcionario ?? "",
     filtros.id_pdv ?? "",
+    ...(filtros.aba
+      ? [
+          filtros.aba,
+          filtros.mes_referencia ?? "",
+          filtros.aging ?? "",
+          String(filtros.pagina ?? 1),
+          String(filtros.por_pagina ?? 50),
+        ]
+      : []),
   ].join("|");
   const emCache = lerCacheRecebimentos(chaveCache);
   if (emCache) return { ok: true, dados: emCache };
@@ -121,6 +132,20 @@ export async function obterRecebimentos(
         })
       : Promise.resolve(0),
   ]);
+  let cobranca: CobrancaRecebimentos | undefined;
+  if (filtros.aba) {
+    const parcelasCobranca = await buscarParcelasCobranca(prisma, contexto.id_empresa, filtros);
+    cobranca = classificarCobranca(parcelasCobranca, {
+      aba: filtros.aba,
+      data_inicial: filtros.data_inicial,
+      data_final: filtros.data_final,
+      mes_referencia: filtros.mes_referencia,
+      aging: filtros.aging,
+      pagina: filtros.pagina ?? 1,
+      por_pagina: filtros.por_pagina ?? 50,
+    }, hoje);
+  }
+
 
   const totalPrevisto = resumoAgg.totalRecebido + resumoAgg.totalAtrasado + resumoAgg.totalEmAberto;
   const denominadorRetencao = resumoAgg.totalRecebido + resumoAgg.totalPerdido;
@@ -183,6 +208,7 @@ export async function obterRecebimentos(
       pdvs: opcoesPdvs,
       responsaveis: funcionariosOpcoes.map((funcionario) => ({ id: funcionario.id, nome: funcionario.nome })),
     },
+    ...(cobranca ? { cobranca } : {}),
   };
   gravarCacheRecebimentos(chaveCache, payload);
   return { ok: true, dados: payload };

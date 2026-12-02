@@ -73,6 +73,7 @@ export type RecebimentosResposta = {
     pdvs: Array<{ id: string; nome: string }>;
     responsaveis: Array<{ id: string; nome: string }>;
   };
+  cobranca?: CobrancaRecebimentos;
 };
 
 export type FiltrosRecebimentos = {
@@ -81,7 +82,65 @@ export type FiltrosRecebimentos = {
   data_final?: string;
   id_pdv?: string;
   id_funcionario?: string;
+  aba?: AbaCobranca;
+  mes_referencia?: string;
+  aging?: "1_30" | "31_60" | "61_mais";
+  pagina?: number;
+  por_pagina?: number;
 };
+
+export type AbaCobranca = "a_vencer" | "em_atraso" | "inadimplencia";
+
+export type IndicadorCobranca = "a_vencer" | "em_atraso" | "duas_em_aberto";
+
+export type ContadoresCobranca = {
+  a_vencer: number;
+  em_atraso: number;
+  inadimplencia: number;
+};
+
+export type PaginaCobranca = {
+  pagina: number;
+  por_pagina: number;
+  total: number;
+  total_paginas: number;
+};
+
+export type ParcelaCobranca = {
+  id_parcela: string;
+  id_lead: string;
+  nome: string;
+  telefone: string;
+  numero_parcela: number;
+  quantidade_total: number;
+  mes_referencia: string;
+  data_vencimento: string; // ISO
+  data_pagamento: string | null; // ISO
+  status: "AGUARDANDO" | "ATRASADA" | "PAGA" | "CANCELADA" | "ABORTADA";
+  dias: number;
+  indicador: IndicadorCobranca;
+};
+
+export type ClienteInadimplencia = {
+  id_lead: string;
+  nome: string;
+  telefone: string;
+  quantidade_pendentes: number;
+  primeiro_vencimento: string; // ISO
+  indicador: "em_atraso" | "duas_em_aberto";
+  parcelas: ParcelaCobranca[];
+};
+
+type CobrancaBase<TItens> = {
+  itens: TItens[];
+  contadores: ContadoresCobranca;
+  paginacao: PaginaCobranca;
+};
+
+export type CobrancaRecebimentos =
+  | ({ aba: "a_vencer" } & CobrancaBase<ParcelaCobranca>)
+  | ({ aba: "em_atraso" } & CobrancaBase<ParcelaCobranca>)
+  | ({ aba: "inadimplencia" } & CobrancaBase<ClienteInadimplencia>);
 
 async function lerJsonSeguro<T>(resposta: Response): Promise<T> {
   return (await resposta.json().catch(() => ({}))) as T;

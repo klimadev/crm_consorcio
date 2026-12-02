@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { NOME_COOKIE_SESSAO } from "@/lib/sessao-cookie";
-import { SessaoToken } from "@/lib/tipos";
+import { SessaoToken, Perfil } from "@/lib/tipos";
 
 export type DadosUsuarioLogado = {
   id: string;
@@ -41,6 +41,36 @@ export async function validarTokenSessao(token: string) {
     return null;
   }
 }
+/**
+ * Sincroniza a sessao do JWT com os dados atuais do banco.
+ * O id_pdv e o cargo sao gravados no token somente no login; se mudarem
+ * depois, o cookie fica desatualizado. Esta funcao garante que as rotas
+ * API e as paginas sempre vejam o vinculo ao PDV vigente.
+ */
+async function sincronizarSessaoComBanco(sessao: SessaoToken): Promise<SessaoToken | null> {
+  // EMPRESA (administrador) nao tem id_pdv; nao consulta funcionario.
+  if (sessao.perfil === "EMPRESA") {
+    return sessao;
+  }
+
+  const funcionario = await prisma.funcionario.findUnique({
+    where: { id: sessao.id_usuario },
+    select: { id_pdv: true, cargo: true, ativo: true },
+  });
+
+  if (!funcionario || !funcionario.ativo) {
+    return null;
+  }
+
+  const perfil =
+    funcionario.cargo === "ADMINISTRADOR" ? "EMPRESA" : (funcionario.cargo as Perfil);
+
+  return {
+    ...sessao,
+    id_pdv: funcionario.id_pdv,
+    perfil,
+  };
+}
 
 export function definirCookieSessao(resposta: NextResponse, token: string, secure = false) {
   resposta.cookies.set(NOME_COOKIE_SESSAO, token, {
@@ -69,7 +99,12 @@ export async function obterSessaoNoServidor() {
     return null;
   }
 
-  return validarTokenSessao(token);
+  const sessao = await validarTokenSessao(token);
+  if (!sessao) {
+    return null;
+  }
+
+  return sincronizarSessaoComBanco(sessao);
 }
 
 export async function obterSessaoNaRequest(request: NextRequest) {
@@ -78,7 +113,12 @@ export async function obterSessaoNaRequest(request: NextRequest) {
     return null;
   }
 
-  return validarTokenSessao(token);
+  const sessao = await validarTokenSessao(token);
+  if (!sessao) {
+    return null;
+  }
+
+  return sincronizarSessaoComBanco(sessao);
 }
 
 export async function obterDadosUsuarioLogado(
