@@ -85,6 +85,8 @@ export type FiltrosRecebimentos = {
   aba?: AbaCobranca;
   mes_referencia?: string;
   aging?: "1_30" | "31_60" | "61_mais";
+  numero_parcela?: number;
+  dia_vencimento?: 15 | 20;
   pagina?: number;
   por_pagina?: number;
 };

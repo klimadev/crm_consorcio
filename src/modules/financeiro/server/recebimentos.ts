@@ -49,6 +49,8 @@ export async function obterRecebimentos(
           filtros.aba,
           filtros.mes_referencia ?? "",
           filtros.aging ?? "",
+          String(filtros.numero_parcela ?? ""),
+          String(filtros.dia_vencimento ?? ""),
           String(filtros.pagina ?? 1),
           String(filtros.por_pagina ?? 50),
         ]
@@ -141,6 +143,8 @@ export async function obterRecebimentos(
       data_final: filtros.data_final,
       mes_referencia: filtros.mes_referencia,
       aging: filtros.aging,
+      numero_parcela: filtros.numero_parcela,
+      dia_vencimento: filtros.dia_vencimento,
       pagina: filtros.pagina ?? 1,
       por_pagina: filtros.por_pagina ?? 50,
     }, hoje);

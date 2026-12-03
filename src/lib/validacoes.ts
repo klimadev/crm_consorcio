@@ -624,6 +624,8 @@ export const esquemaListarRecebimentos = z.object({
   aba: z.enum(["a_vencer", "em_atraso", "inadimplencia"]).optional().describe("Aba de cobranca; ausente preserva o comportamento atual."),
   mes_referencia: z.string().trim().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mes de referencia invalido. Use YYYY-MM.").optional().describe("Competencia de vencimento em YYYY-MM."),
   aging: z.enum(["1_30", "31_60", "61_mais"]).optional().describe("Envelhecimento de atraso; apenas aba em_atraso."),
+  numero_parcela: z.coerce.number().int().min(2, "Parcela minima P2.").max(12, "Parcela maxima P12.").optional().describe("Recorte por parcela do plano (P2 a P12)."),
+  dia_vencimento: z.coerce.number().int().refine((v) => v === 15 || v === 20, "Dia de vencimento deve ser 15 ou 20.").optional().describe("Recorte pelo dia do vencimento (15 ou 20)."),
   pagina: z.coerce.number().int().min(1, "Pagina deve ser maior ou igual a 1.").default(1).describe("Pagina atual, minimo 1."),
   por_pagina: z.coerce.number().int().min(1, "Por pagina deve ser maior ou igual a 1.").max(100, "Por pagina no maximo 100.").default(50).describe("Itens por pagina, de 1 a 100."),
 }).strict();

@@ -116,7 +116,12 @@ function DetalhePlano({ idLead, vm }: { idLead: string; vm: UseRecebimentos2Retu
         </div>
         <span className="text-[11px] text-foreground-muted">Passe o cursor ou use o leitor de tela para ver o vencimento.</span>
       </div>
-      <ReguaPlano parcelas={vm.parcelasDoLead[idLead] ?? []} carregando={vm.planosCarregando.includes(idLead)} />
+      <ReguaPlano
+        parcelas={vm.parcelasDoLead[idLead] ?? []}
+        carregando={vm.planosCarregando.includes(idLead)}
+        selecionada={vm.numeroParcela}
+        onSelecionar={vm.setNumeroParcela}
+      />
     </div>
   );
 }

@@ -30,7 +30,9 @@ export async function buscarParcelasCobranca(
       id_empresa: idEmpresa,
       data_pagamento: null,
       status: { notIn: ["PAGA", "CANCELADA", "ABORTADA"] },
-      numero_parcela: { gte: 2, lte: 12 },
+      numero_parcela: filtros.numero_parcela
+        ? filtros.numero_parcela
+        : { gte: 2, lte: 12 },
       ...(Object.keys(leadWhere).length > 0 ? { lead: leadWhere } : {}),
     },
     select: {

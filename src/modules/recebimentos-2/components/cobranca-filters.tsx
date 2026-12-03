@@ -112,6 +112,25 @@ export function CobrancaFilters({ vm }: { vm: UseRecebimentos2Return }) {
             </Select>
           </div>
         ) : null}
+
+        {vm.numeroParcela !== null ? (
+          <div className="space-y-1.5 md:col-span-2 xl:col-span-4 xl:max-w-sm">
+            <label htmlFor="dia-vencimento-cobranca" className="text-xs font-semibold text-foreground">Dia do vencimento</label>
+            <Select
+              value={vm.diaVencimento === null ? "todos" : String(vm.diaVencimento)}
+              onValueChange={(valor) => vm.setDiaVencimento(valor === "todos" ? null : (Number(valor) as 15 | 20))}
+            >
+              <SelectTrigger id="dia-vencimento-cobranca" className="min-h-11 w-full">
+                <SelectValue placeholder="Qualquer dia" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Qualquer dia</SelectItem>
+                <SelectItem value="15">Dia 15</SelectItem>
+                <SelectItem value="20">Dia 20</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
       </form>
 
       <details className="group mt-4 rounded-xl border border-border bg-background-elevated" open={Boolean(vm.dataInicial || vm.dataFinal)}>

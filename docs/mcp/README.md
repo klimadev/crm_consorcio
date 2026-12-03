@@ -6,7 +6,9 @@ Os defaults seguros são `MCP_ENABLED=false`, `MCP_TOOLS_ENABLED` vazio e `MCP_M
 
 ## Preparar a credencial
 
-Quando a funcionalidade estiver disponível na release, crie uma API key pessoal na área de agentes do CRM. O segredo completo aparece somente uma vez: o CRM armazena prefixo público e HMAC-SHA-256 com pepper de servidor, nunca o segredo recuperável.
+Quando a funcionalidade estiver disponível na release, abra `/agentes?secao=conexao` no CRM. O assistente permite escolher Claude Code, Cursor ou outro cliente MCP, preparar um perfil publicado, criar a chave pessoal e copiar a configuração correspondente. Enquanto o segredo recém-criado estiver disponível em memória, o assistente também pode validar o endpoint e a credencial com `initialize` e `tools/list`; esse teste não confirma a configuração do cliente local.
+
+O segredo completo aparece somente uma vez: o CRM armazena prefixo público e HMAC-SHA-256 com pepper de servidor, nunca o segredo recuperável. Ele não é persistido na URL ou no armazenamento do navegador. Depois de ocultá-lo, use este guia para rever a configuração e consulte os metadados de último uso na listagem de chaves.
 
 Use variáveis locais ou o gerenciador de segredos do cliente. Não versione a key, não a coloque em prompts, tickets ou logs e não a compartilhe entre titulares. Nos exemplos:
 

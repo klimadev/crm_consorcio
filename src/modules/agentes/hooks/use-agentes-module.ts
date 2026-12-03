@@ -20,6 +20,7 @@ import type {
   Paginacao,
   ResultadoTeste,
   SecaoAgentes,
+  StatusMcp,
 } from "../types";
 import { parseArgumentosJson } from "../utils";
 
@@ -48,14 +49,15 @@ function entradaDeDraft(draft: DraftAgente): AgenteEntrada {
 
 function draftDePreset(preset: PresetAgente, perfil: ModuloAgentesProps["perfil"]): DraftAgente {
   const permitidas = new Set(listarToolsParaPerfil(perfil).map((tool) => tool.nome));
+  const toolsFiltradas = preset.tools.filter((tool) => permitidas.has(tool.nome));
   return {
     id: null,
     nome: preset.nome,
     descricao: preset.descricao,
     instrucoes: preset.instrucoes,
     modelo_recomendado: preset.modeloRecomendado,
-    tools: preset.tools.filter((tool) => permitidas.has(tool.nome)).map((tool) => ({ ...tool })),
-    autonomia: {},
+    tools: toolsFiltradas,
+    autonomia: { ...preset.autonomia },
     modo: preset.modo,
     visibilidade: "PESSOAL",
     preset_id: preset.id,
@@ -63,9 +65,9 @@ function draftDePreset(preset: PresetAgente, perfil: ModuloAgentesProps["perfil"
   };
 }
 
-export function useAgentesModule({ perfil }: ModuloAgentesProps): UseAgentesModuleReturn {
+export function useAgentesModule({ perfil, statusMcp }: ModuloAgentesProps): UseAgentesModuleReturn {
   const { addToast } = useToast();
-  const [secao, setSecao] = useState<SecaoAgentes>("catalogo");
+  const [secao, setSecao] = useState<SecaoAgentes>("chaves");
   const [agentes, setAgentes] = useState<Agente[]>([]);
   const [chaves, setChaves] = useState<ChaveApi[]>([]);
   const [eventos, setEventos] = useState<EventoAuditoria[]>([]);
@@ -170,7 +172,6 @@ export function useAgentesModule({ perfil }: ModuloAgentesProps): UseAgentesModu
     setAlterado(true);
   }, []);
 
-
   const salvar = useCallback(async () => {
     if (!draft) return null;
     if (!draft.nome.trim() || !draft.instrucoes.trim()) {
@@ -241,6 +242,23 @@ export function useAgentesModule({ perfil }: ModuloAgentesProps): UseAgentesModu
     return true;
   }, [addToast, guardarSegredo]);
 
+  const renomearChave = useCallback(async (chave: ChaveApi, nome: string) => {
+    if (!nome.trim()) {
+      addToast({ type: "warning", title: "Nome inválido", description: "O nome não pode ficar vazio." });
+      return false;
+    }
+    setOperacaoChave(chave.id);
+    const resultado = await api.renomearChaveApi(chave.id, nome.trim());
+    setOperacaoChave(null);
+    if (!resultado.ok) {
+      addToast({ type: "error", title: "Renomeação falhou", description: resultado.erro });
+      return false;
+    }
+    setChaves((atual) => atual.map((item) => item.id === chave.id ? resultado.dados.chave : item));
+    addToast({ type: "success", title: "API key renomeada", description: `Agora chamada “${nome.trim()}”.` });
+    return true;
+  }, [addToast]);
+
   const revogarChave = useCallback(async (chave: ChaveApi) => {
     setOperacaoChave(chave.id);
     const estadoAnterior = chaves;
@@ -268,6 +286,45 @@ export function useAgentesModule({ perfil }: ModuloAgentesProps): UseAgentesModu
     setSegredo(resultado.dados);
     return true;
   }, [addToast]);
+
+  const criarPerfilRecomendado = useCallback(async () => {
+    if (!statusMcp.enabled) {
+      addToast({ type: "warning", title: "MCP desativado", description: "Ative a integração neste ambiente antes de preparar o perfil." });
+      return null;
+    }
+    const preset = PRESETS_AGENTES.find((item) => item.id === "exploracao");
+    if (!preset) {
+      addToast({ type: "error", title: "Preset não encontrado", description: "O preset de exploração não está disponível." });
+      return null;
+    }
+
+    let agente = agentes.find((item) => item.preset_id === "exploracao") ?? null;
+    if (agente?.estado === "PUBLICADO") return agente;
+
+    if (!agente) {
+      const resultadoCriacao = await api.criarAgente(entradaDeDraft(draftDePreset(preset, perfil)));
+      if (!resultadoCriacao.ok) {
+        addToast({ type: "error", title: "Perfil não criado", description: resultadoCriacao.erro });
+        return null;
+      }
+      const novoAgente = resultadoCriacao.dados.agente;
+      agente = novoAgente;
+      setAgentes((atual) => [...atual.filter((item) => item.id !== novoAgente.id), novoAgente]);
+    }
+
+    const resultado = agente.estado === "INATIVO"
+      ? await api.alterarEstadoAgente(agente.id, "PUBLICADO")
+      : await api.publicarAgente(agente.id);
+    if (!resultado.ok) {
+      addToast({ type: "error", title: "Perfil não publicado", description: resultado.erro });
+      return null;
+    }
+
+    const agentePublicado = resultado.dados.agente;
+    setAgentes((atual) => [...atual.filter((item) => item.id !== agentePublicado.id), agentePublicado]);
+    addToast({ type: "success", title: "Perfil de exploração pronto", description: "O perfil publicado já pode ser usado na conexão." });
+    return agentePublicado;
+  }, [addToast, agentes, perfil, statusMcp.enabled]);
 
   const executarTeste = useCallback(async (dryRun: boolean, confirmarDestrutiva = false) => {
     if (!draft?.id || !toolTeste) {
@@ -307,10 +364,13 @@ export function useAgentesModule({ perfil }: ModuloAgentesProps): UseAgentesModu
   return {
     secao, setSecao, agentes, chaves, eventos, paginacao, carregando, erro, carregar,
     draft, agenteSelecionado, alterado, salvando, publicando, salvar, publicar, abrirAgente, abrirPreset,
+    criarPersonalizado, atualizarDraft, alternarTool, alternarEstado,
     catalogo, filtros, setFiltros, limparFiltros: () => setFiltros(FILTROS_INICIAIS), tools, toolsDoAgente,
-    operacaoChave, segredo, setSegredo, criarChave, revogarChave, rotacionarChave,
+    operacaoChave, segredo, setSegredo, criarChave, renomearChave, revogarChave, rotacionarChave,
     toolTeste, setToolTeste, argumentosTeste, setArgumentosTeste, testando, resultadoTeste, erroTeste, executarTeste,
     filtrosAuditoria, aplicarFiltrosAuditoria, carregandoHistorico,
+    statusMcp,
+    criarPerfilRecomendado,
   };
 }
 
@@ -337,7 +397,6 @@ export type UseAgentesModuleReturn = {
   atualizarDraft: (dados: Partial<DraftAgente>) => void;
   alternarTool: (nome: string, selecionada: boolean) => void;
   alternarEstado: (agente: Agente) => Promise<void>;
-  alternarEstado: (agente: Agente) => Promise<void>;
   catalogo: ItemCatalogo[];
   filtros: FiltrosCatalogo;
   limparFiltros: () => void;
@@ -347,6 +406,7 @@ export type UseAgentesModuleReturn = {
   segredo: ChaveApiCriada | null;
   setSegredo: Dispatch<SetStateAction<ChaveApiCriada | null>>;
   criarChave: (entrada: ChaveApiEntrada) => Promise<boolean>;
+  renomearChave: (chave: ChaveApi, nome: string) => Promise<boolean>;
   revogarChave: (chave: ChaveApi) => Promise<boolean>;
   rotacionarChave: (chave: ChaveApi) => Promise<boolean>;
   toolTeste: string;
@@ -360,4 +420,6 @@ export type UseAgentesModuleReturn = {
   filtrosAuditoria: FiltrosAuditoria;
   aplicarFiltrosAuditoria: (dados: Partial<FiltrosAuditoria>) => void;
   carregandoHistorico: boolean;
+  statusMcp: StatusMcp;
+  criarPerfilRecomendado: () => Promise<Agente | null>;
 };

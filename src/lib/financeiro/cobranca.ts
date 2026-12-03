@@ -146,6 +146,8 @@ type FiltrosClassificacao = {
   data_final?: string;
   mes_referencia?: string;
   aging?: "1_30" | "31_60" | "61_mais";
+  numero_parcela?: number;
+  dia_vencimento?: 15 | 20;
   pagina?: number;
   por_pagina?: number;
 };
@@ -207,9 +209,10 @@ export function classificarCobranca(
     return (inicioPeriodo === null || vencimento >= inicioPeriodo)
       && (fimPeriodo === null || vencimento <= fimPeriodo);
   });
-  const porCompetencia = filtros.mes_referencia === undefined
-    ? porPeriodo
-    : porPeriodo.filter((p) => p.mes_referencia === filtros.mes_referencia);
+  const porCompetencia = porPeriodo
+    .filter((p) => filtros.mes_referencia === undefined || p.mes_referencia === filtros.mes_referencia)
+    .filter((p) => filtros.numero_parcela === undefined || p.numero_parcela === filtros.numero_parcela)
+    .filter((p) => filtros.dia_vencimento === undefined || inicioDoDiaSaoPaulo(p.data_vencimento).getDate() === filtros.dia_vencimento);
 
   const aVencer = porCompetencia
     .filter((p) => p.visao === "a_vencer")

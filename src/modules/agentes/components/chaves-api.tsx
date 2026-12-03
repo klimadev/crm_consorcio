@@ -1,70 +1,145 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, KeyRound, Plus, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Edit2, KeyRound, Plus, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { OptimisticSync } from "@/components/ui/optimistic-sync";
-import { useToast } from "@/components/ui/toast";
-import type { ChaveApi } from "../types";
 import type { UseAgentesModuleReturn } from "../hooks/use-agentes-module";
+import type { ChaveApi } from "../types";
 import { formatarData } from "../utils";
+import { ConexaoMcp } from "./conexao-mcp";
+
+function estadoChave(chave: ChaveApi) {
+  if (chave.estado === "REVOGADA") return { label: "Revogada", variant: "error" as const, icone: <ShieldAlert className="h-3 w-3" /> };
+  if (chave.expira_em && new Date(chave.expira_em) <= new Date()) return { label: "Expirada", variant: "warning" as const, icone: <AlertCircle className="h-3 w-3" /> };
+  return { label: "Ativa", variant: "success" as const, icone: <CheckCircle2 className="h-3 w-3" /> };
+}
 
 export function ChavesApi({ vm }: { vm: UseAgentesModuleReturn }) {
-  const { addToast } = useToast();
-  const [criacaoAberta, setCriacaoAberta] = useState(false);
-  const [nome, setNome] = useState("");
-  const [expiraEm, setExpiraEm] = useState("");
-  const [agenteId, setAgenteId] = useState("");
+  const [guiaAberto, setGuiaAberto] = useState(true);
+  const [renomeando, setRenomeando] = useState<{ chave: ChaveApi; nome: string } | null>(null);
   const [revogando, setRevogando] = useState<ChaveApi | null>(null);
   const [rotacionando, setRotacionando] = useState<ChaveApi | null>(null);
-  const [copiado, setCopiado] = useState(false);
 
-  async function copiarSegredo() {
-    if (!vm.segredo) return;
-    try {
-      await navigator.clipboard.writeText(vm.segredo.segredo);
-      setCopiado(true);
-      addToast({ type: "success", title: "API key copiada", description: "Armazene-a em um gerenciador de segredos." });
-    } catch {
-      addToast({ type: "error", title: "Não foi possível copiar", description: "Selecione o segredo manualmente e copie antes de fechar." });
-    }
+  function abrirGuia() {
+    setGuiaAberto(true);
+    requestAnimationFrame(() => document.getElementById("conexao-mcp")?.scrollIntoView({ block: "start" }));
   }
 
-  function fecharSegredo() {
-    if (!copiado) return;
-    vm.setSegredo(null);
-    setCopiado(false);
+  async function renomear() {
+    if (!renomeando) return;
+    const ok = await vm.renomearChave(renomeando.chave, renomeando.nome);
+    if (ok) setRenomeando(null);
   }
 
-  async function criar() {
-    const ok = await vm.criarChave({ nome, expira_em: expiraEm ? new Date(`${expiraEm}T23:59:59.999Z`).toISOString() : null, agente_padrao_id: agenteId || null });
-    if (ok) {
-      setCriacaoAberta(false);
-      setNome("");
-      setExpiraEm("");
-      setAgenteId("");
-      setCopiado(false);
-    }
+  async function revogar() {
+    if (!revogando) return;
+    const chave = revogando;
+    setRevogando(null);
+    await vm.revogarChave(chave);
+  }
+
+  async function rotacionar() {
+    if (!rotacionando) return;
+    const chave = rotacionando;
+    setRotacionando(null);
+    if (await vm.rotacionarChave(chave)) abrirGuia();
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-semibold">Credenciais pessoais MCP</h2><p className="text-sm text-foreground-muted">A listagem mostra somente prefixo e metadados. O segredo completo aparece uma única vez.</p></div><Button onClick={() => setCriacaoAberta(true)}><Plus className="mr-2 h-4 w-4" />Nova API key</Button></div>
-      {vm.carregando ? <div className="space-y-3" aria-label="Carregando API keys">{[1, 2].map((item) => <div key={item} className="h-28 animate-pulse rounded-xl bg-muted" />)}</div> : null}
-      {!vm.carregando && !vm.chaves.length ? <div className="rounded-xl border border-dashed border-border p-12 text-center"><KeyRound className="mx-auto h-8 w-8 text-foreground-muted" /><h3 className="mt-3 font-semibold">Nenhuma API key criada</h3><p className="mt-1 text-sm text-foreground-muted">Crie uma credencial para conectar seu cliente MCP.</p><Button className="mt-4" variant="outline" onClick={() => setCriacaoAberta(true)}>Criar primeira key</Button></div> : null}
-      <div className="space-y-3">{!vm.carregando && vm.chaves.map((chave) => <OptimisticSync key={chave.id} active={vm.operacaoChave === chave.id} label="Sincronizando estado da credencial…"><Card className="shadow-none"><CardContent className="flex flex-col gap-4 p-4 md:flex-row md:items-center md:justify-between"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="font-medium">{chave.nome}</h3><Badge size="sm" variant={chave.estado === "ATIVA" ? "success" : "error"}>{chave.estado === "ATIVA" ? "Ativa" : "Revogada"}</Badge></div><p className="mt-2 font-mono text-sm text-foreground-muted">mcp_{chave.prefixo}_••••••••••••</p><dl className="mt-2 grid gap-1 text-xs text-foreground-muted sm:grid-cols-2"><div><dt className="inline">Criada: </dt><dd className="inline">{formatarData(chave.criado_em)}</dd></div><div><dt className="inline">Último uso: </dt><dd className="inline">{formatarData(chave.ultimo_uso_em)}</dd></div><div><dt className="inline">Expira: </dt><dd className="inline">{chave.expira_em ? formatarData(chave.expira_em) : "Sem expiração"}</dd></div><div><dt className="inline">Titular: </dt><dd className="inline">{chave.tipo_titular === "CONTA_EMPRESA" ? "Conta empresa" : "Funcionário"}</dd></div></dl></div>{chave.estado === "ATIVA" ? <div className="flex shrink-0 flex-wrap gap-2"><Button size="sm" variant="outline" disabled={vm.operacaoChave !== null} onClick={() => setRotacionando(chave)}><RefreshCw className="mr-2 h-4 w-4" />Rotacionar</Button><Button size="sm" variant="destructive" disabled={vm.operacaoChave !== null} onClick={() => setRevogando(chave)}><Trash2 className="mr-2 h-4 w-4" />Revogar</Button></div> : null}</CardContent></Card></OptimisticSync>)}</div>
+    <div className="space-y-5">
+      {guiaAberto ? <ConexaoMcp vm={vm} onFechar={() => setGuiaAberto(false)} /> : null}
 
-      <Dialog open={criacaoAberta} onOpenChange={setCriacaoAberta}><DialogContent><DialogHeader><DialogTitle>Criar API key pessoal</DialogTitle><DialogDescription>A credencial herda suas permissões atuais a cada requisição.</DialogDescription></DialogHeader><div className="space-y-4"><label className="block text-sm font-medium" htmlFor="nome-chave">Nome<Input id="nome-chave" className="mt-1.5" maxLength={80} value={nome} onChange={(event) => setNome(event.target.value)} placeholder="Ex.: Claude no notebook" /></label><label className="block text-sm font-medium" htmlFor="expiracao-chave">Expiração (opcional)<Input id="expiracao-chave" className="mt-1.5" type="date" min={new Date().toISOString().slice(0, 10)} value={expiraEm} onChange={(event) => setExpiraEm(event.target.value)} /></label><label className="block text-sm font-medium" htmlFor="agente-padrao-chave">Agente padrão (opcional)<select id="agente-padrao-chave" className="mt-1.5 h-10 w-full rounded-lg border border-border bg-background-surface px-3 text-sm" value={agenteId} onChange={(event) => setAgenteId(event.target.value)}><option value="">Selecionar pelo cliente</option>{vm.agentes.filter((agente) => agente.estado === "PUBLICADO").map((agente) => <option key={agente.id} value={agente.id}>{agente.nome}</option>)}</select></label></div><DialogFooter><Button variant="outline" onClick={() => setCriacaoAberta(false)}>Cancelar</Button><Button disabled={!nome.trim() || vm.operacaoChave === "nova"} loading={vm.operacaoChave === "nova"} onClick={() => void criar()}>Criar e revelar</Button></DialogFooter></DialogContent></Dialog>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="font-semibold">Suas conexões</h2>
+          <p className="text-sm text-foreground-muted">Prefixo, perfil padrão e metadados. O segredo nunca é recuperável depois de ocultado.</p>
+        </div>
+        <Button variant={guiaAberto ? "outline" : "default"} onClick={abrirGuia}><Plus className="mr-2 h-4 w-4" />Nova conexão</Button>
+      </div>
 
-      <Dialog open={Boolean(vm.segredo)} onOpenChange={(aberto) => { if (!aberto) fecharSegredo(); }}><DialogContent onEscapeKeyDown={(event) => { if (!copiado) event.preventDefault(); }} onPointerDownOutside={(event) => { if (!copiado) event.preventDefault(); }}><DialogHeader><DialogTitle>Copie o segredo agora</DialogTitle><DialogDescription>Esta é a única exibição. Depois de fechar, será necessário rotacionar a key se o segredo for perdido.</DialogDescription></DialogHeader><div className="rounded-lg border border-warning/30 bg-warning/10 p-3"><label htmlFor="segredo-api" className="text-xs font-medium text-warning">API key completa</label><Input id="segredo-api" readOnly value={vm.segredo?.segredo ?? ""} onFocus={(event) => event.target.select()} className="mt-2 font-mono text-xs" /></div><label className="flex items-start gap-2 text-sm"><input type="checkbox" aria-label="Confirmo que copiei e armazenei o segredo em local seguro" className="mt-1 h-4 w-4" checked={copiado} onChange={(event) => setCopiado(event.target.checked)} />Confirmo que copiei e armazenei o segredo em local seguro.</label><DialogFooter><Button variant="outline" onClick={() => void copiarSegredo()}><Copy className="mr-2 h-4 w-4" />Copiar segredo</Button><Button disabled={!copiado} onClick={fecharSegredo}>Concluir e ocultar</Button></DialogFooter></DialogContent></Dialog>
+      {vm.carregando ? (
+        <output className="block space-y-3" aria-label="Carregando conexões">
+          {[1, 2].map((item) => <div key={item} className="h-28 animate-pulse rounded-xl bg-muted" />)}
+        </output>
+      ) : null}
 
-      <Dialog open={Boolean(revogando)} onOpenChange={(aberto) => { if (!aberto) setRevogando(null); }}><DialogContent><DialogHeader><DialogTitle className="flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-destructive" />Revogar API key?</DialogTitle><DialogDescription>A key “{revogando?.nome}” deixará de autorizar requisições imediatamente. Esta ação não pode ser desfeita.</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => setRevogando(null)}>Cancelar</Button><Button variant="destructive" onClick={() => { const chave = revogando; setRevogando(null); if (chave) void vm.revogarChave(chave); }}>Revogar definitivamente</Button></DialogFooter></DialogContent></Dialog>
+      {!vm.carregando && !vm.chaves.length ? (
+        <div className="rounded-xl border border-dashed border-border p-8 text-center sm:p-12">
+          <KeyRound className="mx-auto h-8 w-8 text-foreground-muted" />
+          <h3 className="mt-3 font-semibold">Nenhuma conexão criada</h3>
+          <p className="mx-auto mt-1 max-w-md text-sm text-foreground-muted">Use o guia para criar uma chave e copiar a configuração do seu aplicativo.</p>
+          <Button className="mt-4" variant="outline" onClick={abrirGuia}>Conectar meu primeiro agente</Button>
+        </div>
+      ) : null}
 
-      <Dialog open={Boolean(rotacionando)} onOpenChange={(aberto) => { if (!aberto) setRotacionando(null); }}><DialogContent><DialogHeader><DialogTitle>Rotacionar API key?</DialogTitle><DialogDescription>Uma nova credencial será criada e a antiga será revogada atomicamente, sem janela de sobreposição. O novo segredo aparecerá uma única vez.</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => setRotacionando(null)}>Cancelar</Button><Button onClick={() => { const chave = rotacionando; setRotacionando(null); setCopiado(false); if (chave) void vm.rotacionarChave(chave); }}>Rotacionar agora</Button></DialogFooter></DialogContent></Dialog>
+      {!vm.carregando && vm.chaves.length ? (
+        <div className="space-y-3" aria-label="Conexões MCP">
+          {vm.chaves.map((chave) => {
+            const estado = estadoChave(chave);
+            const agente = chave.agente_padrao_id ? vm.agentes.find((item) => item.id === chave.agente_padrao_id) : null;
+            return (
+              <OptimisticSync key={chave.id} active={vm.operacaoChave === chave.id} label="Sincronizando estado da conexão…">
+                <Card className="shadow-none">
+                  <CardContent className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-medium">{chave.nome}</h3>
+                        <Badge size="sm" variant={estado.variant}>{estado.icone}{estado.label}</Badge>
+                      </div>
+                      <p className="mt-2 break-all font-mono text-sm text-foreground-muted">mcp_{chave.prefixo}_••••••••••••</p>
+                      <dl className="mt-3 grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-4">
+                        <div><dt className="text-foreground-muted">Perfil padrão</dt><dd className="mt-1 font-medium text-foreground">{agente?.nome ?? (chave.agente_padrao_id ? "Perfil indisponível" : "Selecionado pelo cliente")}</dd></div>
+                        <div><dt className="text-foreground-muted">Criada</dt><dd className="mt-1 text-foreground">{formatarData(chave.criado_em)}</dd></div>
+                        <div><dt className="text-foreground-muted">Último uso</dt><dd className="mt-1 text-foreground">{chave.ultimo_uso_em ? formatarData(chave.ultimo_uso_em) : "Nunca utilizada"}</dd></div>
+                        <div><dt className="text-foreground-muted">Expiração</dt><dd className="mt-1 text-foreground">{chave.expira_em ? formatarData(chave.expira_em) : "Sem expiração"}</dd></div>
+                      </dl>
+                    </div>
+                    {chave.estado === "ATIVA" ? (
+                      <div className="flex shrink-0 flex-wrap gap-2">
+                        <Button size="sm" variant="outline" disabled={vm.operacaoChave !== null} onClick={() => setRenomeando({ chave, nome: chave.nome })}><Edit2 className="mr-2 h-4 w-4" />Renomear</Button>
+                        <Button size="sm" variant="outline" disabled={vm.operacaoChave !== null} onClick={() => setRotacionando(chave)}><RefreshCw className="mr-2 h-4 w-4" />Rotacionar</Button>
+                        <Button size="sm" variant="destructive" disabled={vm.operacaoChave !== null} onClick={() => setRevogando(chave)}><Trash2 className="mr-2 h-4 w-4" />Revogar</Button>
+                      </div>
+                    ) : null}
+                  </CardContent>
+                </Card>
+              </OptimisticSync>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <Dialog open={Boolean(renomeando)} onOpenChange={(aberto) => { if (!aberto) setRenomeando(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Renomear conexão</DialogTitle><DialogDescription>O nome só altera a identificação no CRM; a credencial continua a mesma.</DialogDescription></DialogHeader>
+          <label className="block text-sm font-medium" htmlFor="novo-nome-chave">Nome
+            <Input id="novo-nome-chave" className="mt-1.5" maxLength={80} value={renomeando?.nome ?? ""} onChange={(event) => setRenomeando((atual) => atual ? { ...atual, nome: event.target.value } : null)} />
+          </label>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRenomeando(null)}>Cancelar</Button>
+            <Button onClick={() => void renomear()} disabled={!renomeando?.nome.trim() || renomeando.nome.trim() === renomeando.chave.nome || vm.operacaoChave !== null} loading={vm.operacaoChave === renomeando?.chave.id}>Salvar nome</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(revogando)} onOpenChange={(aberto) => { if (!aberto) setRevogando(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><ShieldAlert className="h-5 w-5 text-destructive" />Revogar conexão?</DialogTitle><DialogDescription>A chave “{revogando?.nome}” deixará de autorizar requisições imediatamente. Esta ação não pode ser desfeita.</DialogDescription></DialogHeader>
+          <DialogFooter><Button variant="outline" onClick={() => setRevogando(null)}>Cancelar</Button><Button variant="destructive" onClick={() => void revogar()}>Revogar definitivamente</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(rotacionando)} onOpenChange={(aberto) => { if (!aberto) setRotacionando(null); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Rotacionar e configurar?</DialogTitle><DialogDescription>A conexão atual deixará de funcionar imediatamente. Copie a nova chave e atualize todos os clientes que usam “{rotacionando?.nome}”. Aprovações e idempotências da chave antiga não serão transferidas.</DialogDescription></DialogHeader>
+          <DialogFooter><Button variant="outline" onClick={() => setRotacionando(null)}>Cancelar</Button><Button onClick={() => void rotacionar()}>Rotacionar e configurar</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

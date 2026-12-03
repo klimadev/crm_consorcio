@@ -1,13 +1,17 @@
 import type { CategoriaEfeito } from "@/lib/dominio";
 import type { ModoAgente, PresetAgente } from "@/lib/agentes/presets";
 import type { Perfil } from "@/lib/tipos";
+import type { ConfiguracaoMcp } from "@/lib/mcp/configuracao";
 
 export type VisibilidadeAgente = "PESSOAL" | "EMPRESA";
 export type EstadoAgente = "RASCUNHO" | "PUBLICADO" | "INATIVO";
-export type SecaoAgentes = "catalogo" | "editor" | "chaves" | "teste" | "historico";
+export type SecaoAgentes = "chaves" | "catalogo" | "editor" | "teste" | "historico";
 
 export type ToolAgente = { nome: string; versao: 1 };
 
+export type StatusMcp = Pick<ConfiguracaoMcp, "enabled" | "mode">;
+
+export type ModuloAgentesProps = { perfil: Perfil; statusMcp: StatusMcp };
 export type Agente = {
   id: string;
   nome: string;
@@ -104,5 +108,3 @@ export type FiltrosCatalogo = {
 export type ItemCatalogo =
   | { tipo: "preset"; id: string; nome: string; descricao: string; tools: ToolAgente[]; estado: "NAO_INSTALADO"; publicado_em: null; preset: PresetAgente }
   | { tipo: "agente"; id: string; nome: string; descricao: string; tools: ToolAgente[]; estado: EstadoAgente; publicado_em: string | null; agente: Agente };
-
-export type ModuloAgentesProps = { perfil: Perfil };

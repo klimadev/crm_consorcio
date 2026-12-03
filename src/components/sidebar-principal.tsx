@@ -168,7 +168,7 @@ export function SidebarPrincipal({ sessao, dadosUsuario }: Props) {
     {
       titulo: "SISTEMA",
       itens: [
-        { href: "/agentes", label: "Agentes MCP", icon: Bot },
+        { href: "/agentes", label: "Agentes e integrações", icon: Bot },
         ...(sessao.perfil === "EMPRESA" || sessao.perfil === "GERENTE"
           ? [{ href: "/whatsapp", label: "WhatsApp", icon: MessageCircle, tourTarget: TOUR_TARGETS.sidebarWhatsapp }]
           : []),

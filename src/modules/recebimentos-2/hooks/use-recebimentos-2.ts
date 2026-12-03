@@ -26,12 +26,16 @@ export function useRecebimentos2(): UseRecebimentos2Return {
   const filtros = useMemo<FiltrosRecebimentos>(() => {
     const abaParam = searchParams.get("aba");
     const agingParam = searchParams.get("aging");
+    const numeroParcelaParam = Number(searchParams.get("numero_parcela"));
+    const diaVencimentoParam = Number(searchParams.get("dia_vencimento"));
     return {
       aba: abaParam === "em_atraso" || abaParam === "inadimplencia" ? abaParam : "a_vencer",
       mes_referencia: searchParams.get("mes_referencia") || undefined,
       aging: agingParam === "1_30" || agingParam === "31_60" || agingParam === "61_mais"
         ? agingParam
         : undefined,
+      numero_parcela: numeroParcelaParam >= 2 && numeroParcelaParam <= 12 ? numeroParcelaParam : undefined,
+      dia_vencimento: diaVencimentoParam === 15 || diaVencimentoParam === 20 ? diaVencimentoParam : undefined,
       busca: searchParams.get("busca") || undefined,
       pagina: Math.max(1, Number(searchParams.get("pagina")) || PAGINA_INICIAL),
       por_pagina: POR_PAGINA,
@@ -57,6 +61,8 @@ export function useRecebimentos2(): UseRecebimentos2Return {
     params.set("aba", proximo.aba ?? "a_vencer");
     if (proximo.mes_referencia) params.set("mes_referencia", proximo.mes_referencia);
     if (proximo.aging) params.set("aging", proximo.aging);
+    if (proximo.numero_parcela) params.set("numero_parcela", String(proximo.numero_parcela));
+    if (proximo.dia_vencimento) params.set("dia_vencimento", String(proximo.dia_vencimento));
     if (proximo.busca) params.set("busca", proximo.busca);
     params.set("pagina", String(proximo.pagina ?? PAGINA_INICIAL));
     params.set("por_pagina", String(POR_PAGINA));
@@ -114,6 +120,8 @@ export function useRecebimentos2(): UseRecebimentos2Return {
     mudarFiltros({
       mes_referencia: undefined,
       aging: undefined,
+      numero_parcela: undefined,
+      dia_vencimento: undefined,
       busca: undefined,
       id_pdv: undefined,
       id_funcionario: undefined,
@@ -204,6 +212,10 @@ export function useRecebimentos2(): UseRecebimentos2Return {
     setIdFuncionario: (valor) => mudarFiltros({ id_funcionario: valor || undefined, pagina: PAGINA_INICIAL }),
     aging: filtros.aging ?? null,
     setAging: (valor) => mudarFiltros({ aging: valor ?? undefined, pagina: PAGINA_INICIAL }),
+    numeroParcela: filtros.numero_parcela ?? null,
+    setNumeroParcela: (valor) => mudarFiltros({ numero_parcela: valor ?? undefined, pagina: PAGINA_INICIAL }),
+    diaVencimento: filtros.dia_vencimento ?? null,
+    setDiaVencimento: (valor) => mudarFiltros({ dia_vencimento: valor ?? undefined, pagina: PAGINA_INICIAL }),
     dataInicial: filtros.data_inicial ?? "",
     setDataInicial: (valor) => mudarFiltros({ data_inicial: valor || undefined, pagina: PAGINA_INICIAL }),
     dataFinal: filtros.data_final ?? "",
@@ -211,8 +223,9 @@ export function useRecebimentos2(): UseRecebimentos2Return {
     opcoesPdvs: dados?.opcoes.pdvs ?? [],
     opcoesResponsaveis: dados?.opcoes.responsaveis ?? [],
     temFiltrosAtivos: Boolean(
-      filtros.busca || filtros.mes_referencia || filtros.aging || filtros.id_pdv ||
-      filtros.id_funcionario || filtros.data_inicial || filtros.data_final,
+      filtros.busca || filtros.mes_referencia || filtros.aging || filtros.numero_parcela ||
+      filtros.dia_vencimento || filtros.id_pdv || filtros.id_funcionario ||
+      filtros.data_inicial || filtros.data_final,
     ),
     limparFiltros,
     itensAberto,

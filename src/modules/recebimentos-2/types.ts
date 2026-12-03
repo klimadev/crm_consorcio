@@ -25,6 +25,10 @@ export type UseRecebimentos2Return = {
   setIdFuncionario: (valor: string) => void;
   aging: AgingCobranca;
   setAging: (valor: AgingCobranca) => void;
+  numeroParcela: number | null;
+  setNumeroParcela: (valor: number | null) => void;
+  diaVencimento: 15 | 20 | null;
+  setDiaVencimento: (valor: 15 | 20 | null) => void;
   dataInicial: string;
   setDataInicial: (valor: string) => void;
   dataFinal: string;

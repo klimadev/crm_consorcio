@@ -10,7 +10,12 @@ const STATUS = {
   ABORTADA: { rotulo: "Cancelada", icone: Ban, classe: "border-destructive/25 bg-destructive/10 text-destructive" },
 } as const;
 
-export function ReguaPlano({ parcelas, carregando }: { parcelas: ParcelaCobranca[]; carregando: boolean }) {
+export function ReguaPlano({ parcelas, carregando, selecionada, onSelecionar }: {
+  parcelas: ParcelaCobranca[];
+  carregando: boolean;
+  selecionada: number | null;
+  onSelecionar: (numero: number | null) => void;
+}) {
   if (carregando) {
     return (
       <output className="flex min-h-20 items-center gap-2 text-sm text-foreground-muted" aria-live="polite">
@@ -31,21 +36,27 @@ export function ReguaPlano({ parcelas, carregando }: { parcelas: ParcelaCobranca
           const Icone = estado?.icone ?? CircleDashed;
           const numeroFormatado = String(numero).padStart(2, "0");
 
+          const ativa = selecionada === numero;
           return (
-            <li
-              key={numero}
-              className={cn(
-                "flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-lg border px-1 py-2 text-center",
-                estado?.classe ?? "border-dashed border-border bg-background-elevated text-foreground-disabled",
-              )}
-              aria-label={parcela && estado
-                ? `P${numeroFormatado}: ${estado.rotulo}, vencimento ${formataData(parcela.data_vencimento)}`
-                : `P${numeroFormatado}: parcela não gerada`}
-              title={parcela ? `Vencimento: ${formataData(parcela.data_vencimento)}` : "Parcela não gerada"}
-            >
-              <Icone className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="text-xs font-bold tabular-nums">P{numeroFormatado}</span>
-              <span className="text-[10px] font-medium leading-tight">{estado?.rotulo ?? "Não gerada"}</span>
+            <li key={numero}>
+              <button
+                type="button"
+                onClick={() => onSelecionar(ativa ? null : numero)}
+                aria-pressed={ativa}
+                className={cn(
+                  "flex min-h-[76px] w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border px-1 py-2 text-center transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                  estado?.classe ?? "border-dashed border-border bg-background-elevated text-foreground-disabled",
+                  ativa && "ring-2 ring-accent",
+                )}
+                aria-label={parcela && estado
+                  ? `P${numeroFormatado}: ${estado.rotulo}, vencimento ${formataData(parcela.data_vencimento)}`
+                  : `P${numeroFormatado}: parcela não gerada`}
+                title={parcela ? `Vencimento: ${formataData(parcela.data_vencimento)}` : "Parcela não gerada"}
+              >
+                <Icone className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="text-xs font-bold tabular-nums">P{numeroFormatado}</span>
+                <span className="text-[10px] font-medium leading-tight">{estado?.rotulo ?? "Não gerada"}</span>
+              </button>
             </li>
           );
         })}
