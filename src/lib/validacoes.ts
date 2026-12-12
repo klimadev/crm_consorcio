@@ -529,7 +529,7 @@ export const esquemaAtualizarPendencia = z.object({
 export const esquemaGerarParcelas = z.object({
   id_lead: z.string().min(1, "Lead invalido.").describe("UUID do lead dono do plano."),
   valor_parcela: z.number().positive("Valor da parcela deve ser maior que zero.").max(1_000_000_000, "Valor da parcela muito alto.").describe("Valor de cada parcela em reais."),
-  quantidade_parcelas: z.number().int().min(1, "Quantidade mínima de 1 parcela.").max(12, "Quantidade máxima de 12 parcelas (P2-P12).").describe("Número total de parcelas."),
+  quantidade_parcelas: z.number().int().min(1, "Quantidade mínima de 1 parcela.").max(120, "Quantidade máxima de 120 parcelas.").describe("Número total de parcelas."),
   data_primeiro_vencimento: z
     .string()
     .trim()
