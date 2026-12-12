@@ -6,14 +6,15 @@ import { gerarPlanoParcelas, atualizarPlanoParcelas } from "@/modules/financeiro
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    lead: { findFirst: vi.fn<[unknown], Promise<unknown>>() },
+    lead: { findFirst: vi.fn<() => Promise<{ id: string } | null>>() },
     parcela: {
-      count: vi.fn<[unknown], Promise<unknown>>(),
-      deleteMany: vi.fn<[unknown], Promise<unknown>>(),
-      createMany: vi.fn<[unknown], Promise<unknown>>(),
-      aggregate: vi.fn<[unknown], Promise<unknown>>(),
+      count: vi.fn<() => Promise<number>>(),
+      aggregate: vi.fn<() => Promise<{ _max: { numero_parcela: number | null } }>>(),
+      deleteMany: vi.fn<() => Promise<{ count: number }>>(),
+      createMany: vi.fn<() => Promise<{ count: number }>>(),
+      updateMany: vi.fn<() => Promise<{ count: number }>>(),
     },
-    $transaction: vi.fn<[unknown], Promise<unknown>>(),
+    $transaction: vi.fn<() => Promise<void>>(),
   },
 }));
 
@@ -39,13 +40,9 @@ const entradaBase = {
 };
 
 function mockTransacao() {
-  vi.mocked(prisma.$transaction).mockImplementation(async (cb: any) =>
-    cb({
-      parcela: {
-        updateMany: vi.fn<[unknown], Promise<unknown>>().mockResolvedValue({ count: 0 }),
-        deleteMany: vi.fn<[unknown], Promise<unknown>>().mockResolvedValue({ count: 0 }),
-        createMany: vi.fn<[unknown], Promise<unknown>>().mockResolvedValue({ count: 0 }),
-      },
+  vi.mocked(prisma.$transaction).mockImplementation(async (cb: unknown) =>
+    (cb as (tx: unknown) => Promise<void>)({
+      parcela: { updateMany: vi.fn<() => Promise<{ count: number }>>(), createMany: vi.fn<() => Promise<{ count: number }>>(), deleteMany: vi.fn<() => Promise<{ count: number }>>() },
     }),
   );
 }
@@ -60,75 +57,52 @@ beforeEach(() => {
   mockTransacao();
 });
 
-describe("gerarPlanoParcelas (limite P12)", () => {
-  it("aceita quando quantidade total resultante <= 12 e maior numero final <= 12", async () => {
+describe("gerarPlanoParcelas (sem limite P12)", () => {
+  it("aceita quando quantidade total resultante <= 120", async () => {
     const resultado = await gerarPlanoParcelas(contexto, entradaBase);
     expect(resultado.ok).toBe(true);
     expect(vi.mocked(prisma.$transaction)).toHaveBeenCalled();
   });
 
-  it("rejeita quando quantidade total resultante > 12 sem escrita parcial", async () => {
-    vi.mocked(prisma.parcela.count).mockResolvedValueOnce(10);
-    vi.mocked(prisma.parcela.aggregate).mockResolvedValueOnce({ _max: { numero_parcela: 10 } });
-    const resultado = await gerarPlanoParcelas(contexto, { ...entradaBase, quantidade_parcelas: 3 });
-    expect(resultado.ok).toBe(false);
-    expect(resultado.codigo).toBe("VALIDACAO");
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+  it("aceita plano com mais de 12 parcelas (ex.: 60)", async () => {
+    vi.mocked(prisma.parcela.count).mockResolvedValueOnce(0);
+    vi.mocked(prisma.parcela.aggregate).mockResolvedValueOnce({ _max: { numero_parcela: null } });
+    const resultado = await gerarPlanoParcelas(contexto, { ...entradaBase, quantidade_parcelas: 60 });
+    expect(resultado.ok).toBe(true);
+    expect(prisma.$transaction).toHaveBeenCalled();
   });
 
-  it("rejeita quando maior numero final > 12 mesmo que quantidade total <= 12", async () => {
-    vi.mocked(prisma.parcela.count).mockResolvedValueOnce(3);
-    vi.mocked(prisma.parcela.aggregate).mockResolvedValueOnce({ _max: { numero_parcela: 12 } });
-    const resultado = await gerarPlanoParcelas(contexto, { ...entradaBase, quantidade_parcelas: 1 });
-    expect(resultado.ok).toBe(false);
-    expect(resultado.codigo).toBe("VALIDACAO");
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-  });
-
-  it("rejeita quantidade_parcelas = 13 (Zod max 12)", async () => {
-    const resultado = await gerarPlanoParcelas(contexto, { ...entradaBase, quantidade_parcelas: 13 });
-    expect(resultado.ok).toBe(false);
-    expect(resultado.codigo).toBe("VALIDACAO");
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+  it("aceita numero final > 12 (plano longo)", async () => {
+    vi.mocked(prisma.parcela.count).mockResolvedValueOnce(0);
+    vi.mocked(prisma.parcela.aggregate).mockResolvedValueOnce({ _max: { numero_parcela: 20 } });
+    const resultado = await gerarPlanoParcelas(contexto, { ...entradaBase, quantidade_parcelas: 10 });
+    expect(resultado.ok).toBe(true);
+    expect(prisma.$transaction).toHaveBeenCalled();
   });
 });
 
-describe("atualizarPlanoParcelas (limite P12)", () => {
-  it("aceita quando quantidade total resultante <= 12 e maior numero final <= 12", async () => {
-    vi.mocked(prisma.parcela.count).mockResolvedValueOnce(5); // existentes
-    vi.mocked(prisma.parcela.count).mockResolvedValueOnce(2); // pendentes
+describe("atualizarPlanoParcelas (sem limite P12)", () => {
+  it("aceita quando quantidade total resultante <= 120", async () => {
+    vi.mocked(prisma.parcela.count).mockResolvedValueOnce(5);
+    vi.mocked(prisma.parcela.count).mockResolvedValueOnce(2);
     vi.mocked(prisma.parcela.aggregate).mockResolvedValueOnce({ _max: { numero_parcela: 5 } });
     const resultado = await atualizarPlanoParcelas(contexto, { ...entradaBase, quantidade_parcelas: 4 });
     expect(resultado.ok).toBe(true);
   });
 
-  it("rejeita quando quantidade total resultante > 12", async () => {
-    vi.mocked(prisma.parcela.count).mockResolvedValueOnce(10);
+  it("aceita plano com mais de 12 parcelas", async () => {
     vi.mocked(prisma.parcela.count).mockResolvedValueOnce(0);
-    vi.mocked(prisma.parcela.aggregate).mockResolvedValueOnce({ _max: { numero_parcela: 10 } });
-    const resultado = await atualizarPlanoParcelas(contexto, { ...entradaBase, quantidade_parcelas: 3 });
-    expect(resultado.ok).toBe(false);
-    expect(resultado.codigo).toBe("VALIDACAO");
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    vi.mocked(prisma.parcela.count).mockResolvedValueOnce(0);
+    vi.mocked(prisma.parcela.aggregate).mockResolvedValueOnce({ _max: { numero_parcela: null } });
+    const resultado = await atualizarPlanoParcelas(contexto, { ...entradaBase, quantidade_parcelas: 60 });
+    expect(resultado.ok).toBe(true);
   });
 
-  it("rejeita quando maior numero final > 12", async () => {
+  it("aceita numero final > 12 (plano longo)", async () => {
     vi.mocked(prisma.parcela.count).mockResolvedValueOnce(3);
     vi.mocked(prisma.parcela.count).mockResolvedValueOnce(0);
-    vi.mocked(prisma.parcela.aggregate).mockResolvedValueOnce({ _max: { numero_parcela: 12 } });
-    const resultado = await atualizarPlanoParcelas(contexto, { ...entradaBase, quantidade_parcelas: 1 });
-    expect(resultado.ok).toBe(false);
-    expect(resultado.codigo).toBe("VALIDACAO");
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-  });
-
-  it("nao apaga planos legados > 12 (permanecem intactos se rejeitado)", async () => {
-    vi.mocked(prisma.parcela.count).mockResolvedValueOnce(15);
-    vi.mocked(prisma.parcela.count).mockResolvedValueOnce(0);
-    vi.mocked(prisma.parcela.aggregate).mockResolvedValueOnce({ _max: { numero_parcela: 15 } });
-    const resultado = await atualizarPlanoParcelas(contexto, { ...entradaBase, quantidade_parcelas: 1 });
-    expect(resultado.ok).toBe(false);
-    expect(prisma.parcela.deleteMany).not.toHaveBeenCalled();
-    expect(prisma.parcela.createMany).not.toHaveBeenCalled();
+    vi.mocked(prisma.parcela.aggregate).mockResolvedValueOnce({ _max: { numero_parcela: 20 } });
+    const resultado = await atualizarPlanoParcelas(contexto, { ...entradaBase, quantidade_parcelas: 10 });
+    expect(resultado.ok).toBe(true);
   });
 });
