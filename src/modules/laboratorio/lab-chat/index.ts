@@ -1,0 +1,1 @@
+export { LabChatPage } from "./page";
