@@ -12,6 +12,7 @@ import {
   esquemaCriarLead,
 } from "@/lib/validacoes";
 import { comErroInterno, esquemaIdLead, falha, sucesso, validarEntrada } from "./compartilhado";
+import { registrarHistoricoMovimentacao } from "@/lib/historico-movimentacao";
 
 const esquemaEntradaAtualizarLead = esquemaAtualizarLead.extend(esquemaIdLead.shape);
 const esquemaEntradaAprovarLead = esquemaAprovarLead.extend(esquemaIdLead.shape);
@@ -65,6 +66,10 @@ export const criarLead: CasoDeUso<unknown, unknown> = {
         valor_consorcio: dados.valor_consorcio,
         origem: "MANUAL",
       },
+    });
+    await registrarHistoricoMovimentacao(prisma, {
+      idEmpresa: sessao.id_empresa, idLead: lead.id, tipo: "LEAD_CRIAR",
+      para: dados.id_estagio, idUsuario: contexto.id_usuario, origem: contexto.origem ?? "WEB",
     });
     return sucesso({ lead });
   }),
@@ -237,6 +242,11 @@ export const aprovarLead: CasoDeUso<unknown, unknown> = {
         gestor_id: dados.gestor_id ?? null,
         consultor_id: dados.consultor_id ?? null,
       },
+    });
+    await registrarHistoricoMovimentacao(prisma, {
+      idEmpresa: sessao.id_empresa, idLead: lead.id, tipo: "LEAD_APROVAR",
+      para: dados.data_aprovacao ?? "aprovado",
+      idUsuario: contexto.id_usuario, origem: contexto.origem ?? "WEB",
     });
     return sucesso({ lead: leadAtualizado });
   }),

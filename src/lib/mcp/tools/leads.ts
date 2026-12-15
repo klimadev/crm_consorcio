@@ -12,6 +12,8 @@ import {
   esquemaResponderTransferencia,
 } from "@/lib/validacoes";
 import { leadsOperacoes } from "@/modules/leads/server/operacoes";
+import { esquemaPaginacaoMcp } from "@/lib/mcp/paginacao";
+import { campoPeriodoHumanizado } from "@/lib/mcp/periodo";
 
 const idLead = z.object({ id: z.string().uuid("Lead invalido.").describe("UUID do lead.") }).strict();
 const idProdutoLead = z.object({
@@ -19,12 +21,34 @@ const idProdutoLead = z.object({
   leadProdutoId: z.string().uuid("Produto do lead invalido.").describe("UUID do produto vinculado ao lead."),
 }).strict();
 const semArgumentos = z.object({}).strict().describe("Esta tool não aceita parâmetros.");
+const esquemaListarEstagios = z.object({
+  pagina: esquemaPaginacaoMcp.shape.pagina.optional(),
+  limite: esquemaPaginacaoMcp.shape.limite.optional(),
+}).strict().describe("Sem pagina/limite retorna todos; informados, pagina e devolve total/total_paginas.");
+
+const esquemaListarLeads = z
+  .object({
+    limite: z.coerce.number().int().positive().optional().default(50),
+    pagina: z.coerce.number().int().positive().optional().default(1),
+    dias_parados_minimo: z.coerce.number().int().min(0).optional()
+      .describe("Filtra leads sem atualização há pelo menos N dias (última atualização, não entrada no estágio), excluindo GANHO/PERDIDO. Para contagens como 'parados há mais de 7 dias' use 7 e cite o campo total."),
+    busca: z.string().trim().min(1).max(200).optional().describe("Busca textual por nome ou telefone do lead."),
+    id_funcionario: z.string().uuid("Funcionario invalido.").optional().describe("Restringe aos leads de um funcionário (UUID)."),
+    id_pdv: z.string().uuid("PDV invalido.").optional().describe("Restringe aos leads de funcionários de um PDV (UUID)."),
+    id_estagio: z.string().uuid("Estagio invalido.").optional().describe("Restringe a um estágio do funil (UUID; use crm_stages_list)."),
+    tipo_estagio: z.enum(["ABERTO", "GANHO", "PERDIDO"]).optional().describe("Restringe pelo tipo do estágio (ABERTO, GANHO ou PERDIDO)."),
+    periodo: campoPeriodoHumanizado.optional(),
+    data_inicial: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}/).optional().describe("Somente leads criados a partir desta data (YYYY-MM-DD)."),
+    data_final: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}/).optional().describe("Somente leads criados até esta data (YYYY-MM-DD)."),
+  })
+  .strict()
+  .describe("Lista os leads visíveis ao titular com os dados de triagem. Aceita paginação opcional (limite, página) e filtro dias_parados_minimo (leads parados há pelo menos N dias).");
 
 export const schemasLeads = {
-  crm_leads_list: semArgumentos,
+  crm_leads_list: esquemaListarLeads,
   crm_lead_get: idLead,
   crm_leads_sync: semArgumentos,
-  crm_stages_list: semArgumentos,
+  crm_stages_list: esquemaListarEstagios,
   crm_lead_create: esquemaCriarLead.extend({
     id_funcionario: z.string().uuid("Funcionario invalido.").describe("UUID do funcionário responsável; opcional para empresa ou gerente.").optional(),
   }),

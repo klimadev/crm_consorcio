@@ -251,19 +251,19 @@ export function KanbanHeader({
     {
       rotulo: "Ativos",
       valor: String(totalLeads),
-      apoio: "no funil",
+      apoio: "leads na tela",
       destaque: false,
     },
     {
       rotulo: "Críticos",
       valor: String(pendenciasCriticas),
-      apoio: "agir agora",
+      apoio: "na tela · agir agora",
       destaque: pendenciasCriticas > 0,
     },
     {
       rotulo: "Parados +3d",
       valor: String(resumoOperacional.leadsParados),
-      apoio: "sem avanço",
+      apoio: "na tela · sem avanço",
       destaque: resumoOperacional.leadsParados > 0,
     },
     {
@@ -275,7 +275,7 @@ export function KanbanHeader({
     {
       rotulo: "Em aberto",
       valor: formataMoeda(resumoOperacional.valorTotalEmAberto),
-      apoio: "valor visível",
+      apoio: "valor dos leads na tela",
       destaque: false,
       largo: true,
     },

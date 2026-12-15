@@ -3,8 +3,12 @@ import type { ContextoOperacao, ResultadoOperacao } from "@/lib/dominio";
 import { prisma } from "@/lib/prisma";
 import { esquemaAtualizarProduto, esquemaCriarProduto, mensagemErroValidacao } from "@/lib/validacoes";
 import { naoEncontrado, semPermissao, validacao } from "@/lib/resultado-operacao";
+import { esquemaPaginacaoMcp, metadadosPaginacao, paginacaoSolicitada, parametrosPaginacao } from "@/lib/mcp/paginacao";
 
-export const schemaListarProdutos = z.object({}).strict();
+export const schemaListarProdutos = z.object({
+  pagina: esquemaPaginacaoMcp.shape.pagina.optional(),
+  limite: esquemaPaginacaoMcp.shape.limite.optional(),
+}).strict();
 export const schemaIdProduto = z.object({ id: z.string().min(1, "Produto invalido.").describe("UUID do produto.") }).strict();
 export const schemaCriarProduto = esquemaCriarProduto;
 export const schemaAtualizarProduto = esquemaAtualizarProduto.extend(schemaIdProduto.shape);
@@ -33,9 +37,21 @@ function podeEscrever(contexto: ContextoOperacao) {
 
 export const produtosOperacoes = {
   listar: {
-    async executar(contexto: ContextoOperacao, _entrada: unknown): Promise<ResultadoOperacao<unknown>> {
-      const produtos = await prisma.produto.findMany({ where: { id_empresa: contexto.id_empresa }, orderBy: [{ ativo: "desc" }, { nome: "asc" }] });
-      return { ok: true, dados: { produtos } };
+    async executar(contexto: ContextoOperacao, entrada: unknown): Promise<ResultadoOperacao<unknown>> {
+      const parsed = schemaListarProdutos.safeParse(entrada ?? {});
+      if (!parsed.success) return validacao("Parâmetros de busca inválidos.");
+      const where = { id_empresa: contexto.id_empresa };
+      const orderBy = [{ ativo: "desc" }, { nome: "asc" }] as const;
+      const pagina = paginacaoSolicitada(entrada);
+      if (!pagina) {
+        const produtos = await prisma.produto.findMany({ where, orderBy });
+        return { ok: true, dados: { produtos } };
+      }
+      const [total, produtos] = await Promise.all([
+        prisma.produto.count({ where }),
+        prisma.produto.findMany({ where, orderBy, ...parametrosPaginacao(pagina) }),
+      ]);
+      return { ok: true, dados: { produtos, ...metadadosPaginacao(pagina, total) } };
     },
   },
   obter: {

@@ -6,11 +6,14 @@ import { calcularDatasSemana } from "@/modules/metas/lib/dates";
 import type { Meta, RankingItem } from "@/modules/metas/types";
 import { mensagemErroValidacao } from "@/lib/validacoes";
 import { conflito, erroInterno, naoEncontrado, semPermissao, validacao } from "@/lib/resultado-operacao";
+import { esquemaPaginacaoMcp, metadadosPaginacao, paginacaoSolicitada, parametrosPaginacao } from "@/lib/mcp/paginacao";
 
 export const schemaListarMetas = z.object({
   id_equipe: z.string().min(1, "Equipe invalida.").optional().describe("UUID da equipe; vazio usa o escopo atual."),
   mes_referencia: z.string().regex(/^\d{4}-\d{2}$/, "Formato YYYY-MM").optional().describe("Mês de referência em YYYY-MM."),
   ativo: z.enum(["true", "false"]).optional().describe("Filtra metas ativas ou inativas."),
+  pagina: esquemaPaginacaoMcp.shape.pagina.optional(),
+  limite: esquemaPaginacaoMcp.shape.limite.optional(),
 }).strict();
 export const schemaIdMeta = z.object({ id: z.string().min(1, "Meta invalida.").describe("UUID da meta.") }).strict();
 export const schemaCriarMeta = z.object({
@@ -34,6 +37,8 @@ export const schemaEditarMeta = z.object({
 export const schemaRankingMetas = z.object({
   mes_referencia: z.string().regex(/^\d{4}-\d{2}$/, "Formato YYYY-MM inválido.").optional().describe("Mês de referência em YYYY-MM."),
   id_equipe: z.string().min(1, "Equipe invalida.").optional().describe("UUID da equipe."),
+  pagina: esquemaPaginacaoMcp.shape.pagina.optional(),
+  limite: esquemaPaginacaoMcp.shape.limite.optional(),
 }).strict();
 
 function invalido<T>(parsed: { success: false; error: z.ZodError }): ResultadoOperacao<T> {
@@ -89,18 +94,24 @@ export const metasOperacoes = {
       if (!escopoGerente(contexto, parsed.data.id_equipe)) return semPermissao();
       try {
         const filtroAcesso = contexto.perfil === "EMPRESA" ? undefined : contexto.id_pdv;
-        const rows = await prisma.metaNova.findMany({
-          where: {
-            id_empresa: contexto.id_empresa,
-            ...(parsed.data.ativo !== undefined ? { ativo: parsed.data.ativo === "true" } : { ativo: true }),
-            ...(parsed.data.id_equipe ? { id_equipe: parsed.data.id_equipe } : {}),
-            ...(parsed.data.mes_referencia ? { mes_referencia: parsed.data.mes_referencia } : {}),
-            ...(filtroAcesso ? { id_equipe: filtroAcesso } : {}),
-          },
-          include: { equipe: { select: { id: true, nome: true } } },
-          orderBy: [{ mes_referencia: "desc" }, { semana: "asc" }, { criado_em: "desc" }],
-        });
-        return { ok: true, dados: { metas: await Promise.all(rows.map(serializarMetaNova)) } };
+        const where = {
+          id_empresa: contexto.id_empresa,
+          ...(parsed.data.ativo !== undefined ? { ativo: parsed.data.ativo === "true" } : { ativo: true }),
+          ...(parsed.data.id_equipe ? { id_equipe: parsed.data.id_equipe } : {}),
+          ...(parsed.data.mes_referencia ? { mes_referencia: parsed.data.mes_referencia } : {}),
+          ...(filtroAcesso ? { id_equipe: filtroAcesso } : {}),
+        };
+        const pagina = paginacaoSolicitada(entrada);
+        const orderBy = [{ mes_referencia: "desc" }, { semana: "asc" }, { criado_em: "desc" }] as const;
+        if (!pagina) {
+          const rows = await prisma.metaNova.findMany({ where, include: { equipe: { select: { id: true, nome: true } } }, orderBy });
+          return { ok: true, dados: { metas: await Promise.all(rows.map(serializarMetaNova)), total: rows.length } };
+        }
+        const [total, rows] = await Promise.all([
+          prisma.metaNova.count({ where }),
+          prisma.metaNova.findMany({ where, include: { equipe: { select: { id: true, nome: true } } }, orderBy, ...parametrosPaginacao(pagina) }),
+        ]);
+        return { ok: true, dados: { metas: await Promise.all(rows.map(serializarMetaNova)), ...metadadosPaginacao(pagina, total) } };
       } catch { return erroInterno("Erro ao listar metas."); }
     },
   },
@@ -200,9 +211,23 @@ export const metasOperacoes = {
         if (parsed.data.mes_referencia) where.mes_referencia = parsed.data.mes_referencia;
         const rows = await prisma.metaNova.findMany({ where, include: { equipe: { select: { id: true, nome: true } } } });
         const metas = await Promise.all(rows.map(serializarMetaNova));
-        const ranking = calcularRanking(metas as RankingItem[]);
-        const mediaGeral = ranking.length > 0 ? Number((ranking.reduce((acc, item) => acc + item.percentual, 0) / ranking.length).toFixed(1)) : 0;
-        return { ok: true, dados: { ranking, media_geral: mediaGeral, total_participantes: ranking.length } };
+        const baseRanking = calcularRanking(metas as RankingItem[]);
+        // mes_referencia por item: sem filtro de mes, o resultado mistura meses;
+        // cada item carrega o seu mes para comparacoes historicas sem ambiguidade.
+        const mesPorEquipe = new Map<string, string | null>();
+        for (const m of metas as Array<{ id_equipe: string | null; mes_referencia: string | null }>) {
+          if (m.id_equipe) mesPorEquipe.set(m.id_equipe, m.mes_referencia);
+        }
+        const rankingCompleto = baseRanking.map((item) => ({
+          ...item,
+          mes_referencia: mesPorEquipe.get(item.id_equipe) ?? null,
+        }));
+        const mediaGeral = rankingCompleto.length > 0 ? Number((rankingCompleto.reduce((acc, item) => acc + item.percentual, 0) / rankingCompleto.length).toFixed(1)) : 0;
+        const pagina = paginacaoSolicitada(entrada);
+        if (!pagina) return { ok: true, dados: { ranking: rankingCompleto, media_geral: mediaGeral, total_participantes: rankingCompleto.length } };
+        const inicio = (pagina.pagina - 1) * pagina.limite;
+        const ranking = rankingCompleto.slice(inicio, inicio + pagina.limite);
+        return { ok: true, dados: { ranking, media_geral: mediaGeral, total_participantes: rankingCompleto.length, ...metadadosPaginacao(pagina, rankingCompleto.length) } };
       } catch { return erroInterno("Erro ao calcular ranking."); }
     },
   },

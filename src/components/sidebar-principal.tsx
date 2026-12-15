@@ -257,7 +257,10 @@ export function SidebarPrincipal({ sessao, dadosUsuario }: Props) {
 
                   return (
                     <div key={item.href}>
-                      <div suppressHydrationWarning>
+                      <div suppressHydrationWarning className={cn(
+                        "relative flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-[14px] font-medium tracking-[-0.01em] text-foreground-muted transition-all duration-200 hover:bg-muted hover:text-foreground",
+                        ativo && "bg-muted pl-4 text-foreground",
+                      )}>
                         <Link
                           href={item.href}
                           onClick={() => setSidebarAberta(false)}
@@ -265,7 +268,7 @@ export function SidebarPrincipal({ sessao, dadosUsuario }: Props) {
                           className="flex flex-1 items-center gap-2.5"
                         >
                           {ativo ? <span className="absolute left-1 top-1/2 h-6 w-1 -translate-y-1/2 rounded-full bg-background" /> : null}
-                          <Icone className={cn("h-4 w-4", ativo ? "text-white" : "text-blue-100")} />
+                          <Icone className={cn("h-4 w-4", ativo ? "text-foreground" : "text-foreground-muted")} />
                           {item.label}
                         </Link>
                         <button
@@ -379,8 +382,8 @@ export function SidebarPrincipal({ sessao, dadosUsuario }: Props) {
           <div className="min-w-0 flex-1">
             <p className="truncate text-[14px] font-medium tracking-[-0.01em] text-foreground">{nomeExibicao}</p>
             <div className="flex items-center gap-2">
-              <p className="truncate text-xs uppercase tracking-wide text-foreground-muted">{cargoExibicao}</p>
-              <span className="rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-foreground">
+              <p className="min-w-0 truncate text-xs uppercase tracking-wide text-foreground-muted" title={cargoExibicao}>{cargoExibicao}</p>
+              <span className="shrink-0 rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-foreground">
                 {SIGLA_PERFIL[sessao.perfil]}
               </span>
             </div>
@@ -404,7 +407,7 @@ export function SidebarPrincipal({ sessao, dadosUsuario }: Props) {
         <Menu className="h-5 w-5 text-foreground" />
       </button>
 
-      <aside className="w-full lg:sticky lg:top-0 lg:h-screen lg:w-60 lg:shrink-0 lg:self-start lg:border-r lg:border-border/80 lg:px-3 lg:py-4">
+      <aside className="hidden w-60 shrink-0 self-start border-r border-border/80 px-3 py-4 lg:sticky lg:top-0 lg:block lg:h-screen">
         <div className="hidden lg:block">{conteudoSidebar}</div>
 
         {sidebarAberta && (

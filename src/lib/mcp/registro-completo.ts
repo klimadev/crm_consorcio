@@ -9,6 +9,11 @@ import { handlersProdutos, schemasProdutos } from "@/lib/mcp/tools/produtos";
 import { handlersDashboard, schemasDashboard } from "@/lib/mcp/tools/dashboard";
 import { handlersDocumentos, schemasDocumentos } from "@/lib/mcp/tools/documentos";
 import { handlersBackup, schemasBackup } from "@/lib/mcp/tools/backup";
+import { handlersDesempenho, schemasDesempenho } from "@/lib/mcp/tools/desempenho";
+import { handlersWhatsapp, schemasWhatsapp } from "@/lib/mcp/tools/whatsapp";
+import { handlersAuditoria, schemasAuditoria } from "@/lib/mcp/tools/auditoria";
+import { handlersAdmin, schemasAdmin } from "@/lib/mcp/tools/admin";
+import { handlersHistorico, schemasHistorico } from "@/lib/mcp/tools/historico";
 
 export const REGISTRO_MCP = comporRegistroMcp([
   {
@@ -82,4 +87,9 @@ export const REGISTRO_MCP = comporRegistroMcp([
   },
   // Exportação exige criar um arquivo real; o registry a rejeita explicitamente.
   { schemas: schemasBackup, handlers: handlersBackup },
+  { schemas: schemasDesempenho, handlers: handlersDesempenho },
+  { schemas: schemasWhatsapp, handlers: handlersWhatsapp },
+  { schemas: schemasAuditoria, handlers: handlersAuditoria },
+  { schemas: schemasAdmin, handlers: handlersAdmin },
+  { schemas: schemasHistorico, handlers: handlersHistorico },
 ], true);

@@ -6,6 +6,7 @@ import {
   consultarResumoAgregado,
   consultarBucketsMensais,
   consultarCarteiraPorLead,
+  consultarRecebidosPorFuncionario,
   consultarTotalRecebidoAnterior,
 } from "@/lib/financeiro/consultas-recebimentos";
 import { montarCarteira } from "@/lib/financeiro/carteira";
@@ -28,6 +29,7 @@ vi.mock("@/lib/financeiro/consultas-recebimentos", () => ({
   consultarResumoAgregado: vi.fn<[unknown, unknown, unknown], Promise<unknown>>(),
   consultarBucketsMensais: vi.fn<[unknown, unknown], Promise<unknown>>(),
   consultarCarteiraPorLead: vi.fn<[unknown, unknown, unknown], Promise<unknown>>(),
+  consultarRecebidosPorFuncionario: vi.fn<[unknown, unknown], Promise<unknown>>(),
   consultarTotalRecebidoAnterior: vi.fn<[unknown, unknown, unknown], Promise<unknown>>(),
 }));
 
@@ -92,6 +94,7 @@ beforeEach(() => {
     grupoPagasPeriodo: [],
   });
   vi.mocked(consultarTotalRecebidoAnterior).mockResolvedValue(0);
+  vi.mocked(consultarRecebidosPorFuncionario).mockResolvedValue([]);
   vi.mocked(prisma.parcela.groupBy).mockResolvedValue([]);
   vi.mocked(prisma.parcela.findMany).mockResolvedValue([]);
   vi.mocked(prisma.lead.findMany).mockResolvedValue([]);

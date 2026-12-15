@@ -1,3 +1,4 @@
+import { resolverFaixaPeriodo } from "@/lib/mcp/periodo";
 import type { Prisma } from "@prisma/client";
 import type { ContextoOperacao, ResultadoOperacao } from "@/lib/dominio";
 import type { CobrancaRecebimentos, FiltrosRecebimentos, RecebimentosResposta } from "@/lib/api/recebimentos";
@@ -11,10 +12,12 @@ import { buscarParcelasCobranca } from "@/lib/financeiro/cobranca-servico";
 import {
   consultarBucketsMensais,
   consultarCarteiraPorLead,
+  consultarRecebidosPorFuncionario,
   consultarResumoAgregado,
   consultarTotalRecebidoAnterior,
   type FiltrosAgregacao,
 } from "@/lib/financeiro/consultas-recebimentos";
+import { metadadosPaginacao, paginacaoSolicitada } from "@/lib/mcp/paginacao";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
@@ -36,7 +39,24 @@ export async function obterRecebimentos(
   if (contexto.perfil !== "EMPRESA") return { ok: false, codigo: "SEM_PERMISSAO", erro: "Sem permissão." };
   const validacao = esquemaListarRecebimentos.safeParse(entrada);
   if (!validacao.success) return { ok: false, codigo: "VALIDACAO", erro: "Parâmetros de busca inválidos." };
-  const filtros = validacao.data;
+  const faixaPeriodo = resolverFaixaPeriodo({
+    periodo: validacao.data.periodo,
+    data_inicial: validacao.data.data_inicial,
+    data_final: validacao.data.data_final,
+  });
+  if (faixaPeriodo.erro) return { ok: false, codigo: "VALIDACAO", erro: faixaPeriodo.erro };
+  // So o periodo HUMANIZADO vira ISO; datas explicitas passam intocadas (contrato legado).
+  const periodoIso = validacao.data.periodo && faixaPeriodo.faixa
+    ? {
+        data_inicial: faixaPeriodo.faixa.inicio.toISOString().slice(0, 10),
+        data_final: faixaPeriodo.faixa.fim.toISOString().slice(0, 10),
+      }
+    : {};
+  const filtros = {
+    ...validacao.data,
+    ...periodoIso,
+    por_pagina: validacao.data.limite ?? validacao.data.por_pagina,
+  };
   const chaveCache = [
     `recebimentos:${contexto.id_empresa}`,
     filtros.busca ?? "",
@@ -106,7 +126,7 @@ export async function obterRecebimentos(
       : {}),
   };
 
-  const [resumoAgg, buckets, carteiraAgregada, gruposChurn, gruposPagasPlano, funcionariosOpcoes, totalRecebidoPeriodoAnterior] = await Promise.all([
+  const [resumoAgg, buckets, carteiraAgregada, gruposChurn, gruposPagasPlano, funcionariosOpcoes, totalRecebidoPeriodoAnterior, recebidosPorFuncionario] = await Promise.all([
     consultarResumoAgregado(prisma, filtrosAgregacao, { hoje, limiteVencendo7Dias: limiteVencimento7Dias }),
     consultarBucketsMensais(prisma, filtrosAgregacao),
     consultarCarteiraPorLead(prisma, filtrosAgregacao, { hoje }),
@@ -133,6 +153,13 @@ export async function obterRecebimentos(
           fim: periodoComparativo.fimAnterior,
         })
       : Promise.resolve(0),
+    consultarRecebidosPorFuncionario(prisma, {
+      idEmpresa: contexto.id_empresa,
+      dataInicial,
+      dataFinal,
+      idFuncionario: filtros.id_funcionario ?? null,
+      idPdv: filtros.id_pdv ?? null,
+    }),
   ]);
   let cobranca: CobrancaRecebimentos | undefined;
   if (filtros.aba) {
@@ -173,6 +200,20 @@ export async function obterRecebimentos(
     { id: funcionario.pdv.id, nome: funcionario.pdv.nome },
   ])).values());
 
+  // total_por_funcionario: fonte estruturada de desempenho individual por
+  // período para o Lab Chat e agentes. Recebidos (valor e quantidade) de cada
+  // funcionário no mesmo recorte de pagamento do resumo — sem reconstruir um
+  // histórico de movimentação de lead/parcela que não existe. A ordenação desc
+  // por valor já vem da consulta; nomes são resolvidos em funcionariosOpcoes
+  // já buscado (sem consulta extra). Sem recebimentos no recorte: array vazio.
+  const nomesPorFuncionario = new Map(funcionariosOpcoes.map((funcionario) => [funcionario.id, funcionario.nome]));
+  const total_por_funcionario = recebidosPorFuncionario.map((recebido) => ({
+    id_funcionario: recebido.id_funcionario,
+    nome: nomesPorFuncionario.get(recebido.id_funcionario) ?? null,
+    recebidos_valor: recebido.recebidos_valor,
+    recebidos_quantidade: recebido.recebidos_quantidade,
+  }));
+
   const payload: RecebimentosResposta = {
     resumo: {
       totalRecebidoPeriodo: resumoAgg.totalRecebidoPeriodo,
@@ -207,11 +248,13 @@ export async function obterRecebimentos(
       ],
     },
     carteira,
+    total: carteira.length,
     filtrosAplicados: filtros,
     opcoes: {
       pdvs: opcoesPdvs,
       responsaveis: funcionariosOpcoes.map((funcionario) => ({ id: funcionario.id, nome: funcionario.nome })),
     },
+    total_por_funcionario,
     ...(cobranca ? { cobranca } : {}),
   };
   gravarCacheRecebimentos(chaveCache, payload);
@@ -221,13 +264,30 @@ export async function obterRecebimentos(
 export async function resumirRecebimentos(contexto: ContextoOperacao, entrada: FiltrosRecebimentos) {
   const resultado = await obterRecebimentos(contexto, entrada);
   if (!resultado.ok) return resultado;
-  const { resumo, graficos, filtrosAplicados } = resultado.dados;
-  return { ok: true as const, dados: { resumo, graficos, filtrosAplicados } };
+  const { resumo, graficos, filtrosAplicados, total_por_funcionario } = resultado.dados;
+  return {
+    ok: true as const,
+    dados: { resumo, graficos, filtrosAplicados, total_por_funcionario },
+  };
 }
 
 export async function consultarCarteiraRecebimentos(contexto: ContextoOperacao, entrada: FiltrosRecebimentos) {
   const resultado = await obterRecebimentos(contexto, entrada);
   if (!resultado.ok) return resultado;
-  const { carteira, filtrosAplicados, opcoes } = resultado.dados;
-  return { ok: true as const, dados: { carteira, filtrosAplicados, opcoes } };
+  const { carteira, filtrosAplicados, opcoes, total } = resultado.dados;
+  // entrada bruta: o schema injeta defaults de pagina/por_pagina, então só
+  // conta como pedido paginado quem realmente enviou pagina/limite/por_pagina.
+  const pagina = paginacaoSolicitada(entrada as Record<string, unknown>);
+  if (!pagina) return { ok: true as const, dados: { carteira, filtrosAplicados, opcoes, total } };
+  const inicio = (pagina.pagina - 1) * pagina.limite;
+  return {
+    ok: true as const,
+    dados: {
+      carteira: carteira.slice(inicio, inicio + pagina.limite),
+      filtrosAplicados,
+      opcoes,
+      total,
+      ...metadadosPaginacao(pagina, total),
+    },
+  };
 }

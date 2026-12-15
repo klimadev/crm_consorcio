@@ -29,6 +29,7 @@ model Empresa {
   parcelas        Parcela[]
   chaves_api      ChaveApi[]
   agentes         Agente[]
+  historicos_movimentacao HistoricoMovimentacao[]
 }
 
 model Pdv {
@@ -170,6 +171,7 @@ model Lead {
   parcelas                Parcela[]
   whatsapp_mensagens      WhatsappMensagem[]
   transferencias          TransferenciaLead[]
+  historicos              HistoricoMovimentacao[]
 
   @@index([id_empresa])
   @@index([id_funcionario])
@@ -236,6 +238,7 @@ model Parcela {
 
   lead    Lead    @relation(fields: [id_lead], references: [id], onDelete: Cascade)
   empresa Empresa @relation(fields: [id_empresa], references: [id])
+  historicos HistoricoMovimentacao[]
 
   @@unique([id_lead, numero_parcela])
   @@index([id_empresa])
@@ -704,4 +707,28 @@ model RateLimitMcp {
 
   @@unique([id_chave_api, classe, janela_inicio])
   @@index([expira_em])
+}
+
+model HistoricoMovimentacao {
+  id               String    @id @default(uuid())
+  id_empresa       String
+  id_lead          String?
+  id_parcela       String?
+  tipo             String
+  de               String?
+  para             String?
+  id_usuario       String?
+  nome_usuario     String?
+  origem           String    @default("WEB")
+  detalhe          String?
+  criado_em        DateTime  @default(now())
+
+  empresa Empresa @relation(fields: [id_empresa], references: [id], onDelete: Cascade)
+  lead    Lead?   @relation(fields: [id_lead], references: [id], onDelete: Cascade)
+  parcela Parcela? @relation(fields: [id_parcela], references: [id], onDelete: Cascade)
+
+  @@index([id_empresa, criado_em])
+  @@index([id_lead, criado_em])
+  @@index([id_parcela, criado_em])
+  @@index([id_empresa, tipo, criado_em])
 }

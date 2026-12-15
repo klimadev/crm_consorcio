@@ -155,7 +155,6 @@ type PendenciasContextValue = {
   carregando: boolean;
   recarregar: () => void;
   forcarAtualizacao: () => void;
-  atualizarComDadosLocais: (pendencias: PendenciaInfo[]) => void;
   notificacoesAtivadas: boolean;
   ativarNotificacoes: () => Promise<boolean>;
   desativarNotificacoes: () => void;
@@ -172,7 +171,6 @@ export function usePendenciasProvider() {
   const [notificacoesAtivadas, setNotificacoesAtivadasState] = useState(false);
   const jaNotificadasRef = useRef<Set<string>>(new Set());
   const pendenciasAnterioresRef = useRef<PendenciaInfo[]>([]);
-  const ultimoUpdateLocalRef = useRef<number>(0);
 
   useEffect(() => {
     const notificacoesPersistidas = getNotificacoesAtivadas();
@@ -185,12 +183,6 @@ export function usePendenciasProvider() {
   }, []);
 
   const buscarPendencias = useCallback(async () => {
-    const agora = Date.now();
-    if (agora - ultimoUpdateLocalRef.current < 5000) {
-      setCarregando(false);
-      return;
-    }
-
     try {
       const resultado = await listarPendenciasGlobaisKanban();
       if (resultado.ok) {
@@ -290,13 +282,6 @@ export function usePendenciasProvider() {
     buscarPendencias();
   }, [buscarPendencias]);
 
-  const atualizarComDadosLocais = useCallback((novasPendencias: PendenciaInfo[]) => {
-    ultimoUpdateLocalRef.current = Date.now();
-    pendenciasAnterioresRef.current = novasPendencias;
-    setPendenciasAnteriores(novasPendencias);
-    setPendencias(novasPendencias);
-    setCarregando(false);
-  }, []);
 
   const marcarPendenciasAtuaisComoNotificadas = useCallback(() => {
     const ids = new Set<string>();
@@ -380,7 +365,6 @@ export function usePendenciasProvider() {
     carregando,
     recarregar,
     forcarAtualizacao,
-    atualizarComDadosLocais,
     notificacoesAtivadas,
     ativarNotificacoes,
     desativarNotificacoes,
@@ -397,7 +381,6 @@ const defaultValue = {
   carregando: true,
   recarregar: () => {},
   forcarAtualizacao: () => {},
-  atualizarComDadosLocais: () => {},
   notificacoesAtivadas: false,
   ativarNotificacoes: async () => false,
   desativarNotificacoes: () => {},

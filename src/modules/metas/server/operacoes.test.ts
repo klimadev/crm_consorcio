@@ -3,7 +3,7 @@ import type { ContextoOperacao } from "@/lib/dominio";
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    metaNova: { findMany: vi.fn<any>(), findFirst: vi.fn<any>(), create: vi.fn<any>(), update: vi.fn<any>() },
+    metaNova: { count: vi.fn<any>(), findMany: vi.fn<any>(), findFirst: vi.fn<any>(), create: vi.fn<any>(), update: vi.fn<any>() },
     pdv: { findFirst: vi.fn<any>() }, parcela: { aggregate: vi.fn<any>() }, lead: { findMany: vi.fn<any>() },
   },
 }));
@@ -35,6 +35,15 @@ describe("operações de metas", () => {
     const resultado = await metasOperacoes.listar.executar({ ...base, id_pdv: null }, {});
     expect(resultado).toMatchObject({ ok: false, codigo: "SEM_PERMISSAO" });
     expect(prisma.metaNova.findMany).not.toHaveBeenCalled();
+  });
+
+  it("com pagina/limite pagina no banco e devolve total/total_paginas", async () => {
+    vi.mocked(prisma.metaNova.count).mockResolvedValue(25);
+    vi.mocked(prisma.metaNova.findMany).mockResolvedValue([] as never);
+    const resultado = await metasOperacoes.listar.executar({ ...base, perfil: "EMPRESA", id_pdv: null }, { pagina: 2, limite: 10 });
+    expect(resultado).toMatchObject({ ok: true, dados: { metas: [], total: 25, pagina: 2, limite: 10, total_paginas: 3, tem_mais: true } });
+    expect(prisma.metaNova.count).toHaveBeenCalled();
+    expect(prisma.metaNova.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 10, take: 10 }));
   });
 
   it("cria meta somente no próprio PDV", async () => {

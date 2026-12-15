@@ -73,7 +73,25 @@ export type RecebimentosResposta = {
     pdvs: Array<{ id: string; nome: string }>;
     responsaveis: Array<{ id: string; nome: string }>;
   };
+  /**
+   * Recebidos no período agrupados pelo funcionário responsável pelo lead.
+   * Fonte estruturada de desempenho individual por período para o Lab Chat e
+   * agentes: mesmo recorte do resumo existente (status PAGA,
+   * data_pagamento dentro de data_inicial/data_final, escopo empresa/PDV/
+   * funcionário já aplicados) — sem reconstruir um histórico de movimentação
+   * que não existe. Ordenado desc por recebidos_valor; funcionários sem
+   * recebimentos no recorte não aparecem. Nome resolve em opcoes.responsaveis
+   * (null quando o id não está no mapa).
+   */
+  total_por_funcionario: Array<{
+    id_funcionario: string;
+    nome: string | null;
+    recebidos_valor: number;
+    recebidos_quantidade: number;
+  }>;
   cobranca?: CobrancaRecebimentos;
+  /** Total de itens da carteira já com os filtros aplicados; disponível sem consulta extra. */
+  total: number;
 };
 
 export type FiltrosRecebimentos = {

@@ -3,7 +3,7 @@ import { CATALOGO_MCP } from "@/lib/mcp/catalogo";
 import { REGISTRO_MCP } from "@/lib/mcp/registro-completo";
 
 describe("registry MCP completo", () => {
-  it("registra as 54 tools com schema e handler, sem WhatsApp", () => {
+  it("registra as 66 tools com schema e handler, sem envio de WhatsApp", () => {
     expect.hasAssertions();
 
     expect(Object.keys(REGISTRO_MCP)).toHaveLength(CATALOGO_MCP.length);
@@ -11,7 +11,7 @@ describe("registry MCP completo", () => {
       expect(REGISTRO_MCP[tool.nome]).toBeDefined();
       expect(REGISTRO_MCP[tool.nome].schema).toBeDefined();
       expect(REGISTRO_MCP[tool.nome].executar).toBeTypeOf("function");
-      expect(tool.nome).not.toMatch(/whatsapp|evolution/i);
+      expect(tool.nome).not.toMatch(/whatsapp_send|evolution|send_message/i);
     }
   });
 

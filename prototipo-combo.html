@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1120">
+<title>Recebimentos · Cobrança simples P2–P12</title>
+<style>
+:root{
+  /* Paleta MC Consórcio — src/app/globals.css (dark) */
+  --ink:#f5f7fb; --muted:#a6b4c7; --subtle:#6f7e92;
+  --border:#223047; --border-strong:#31415d;
+  --surface:#162033; --surface-soft:#11182a; --bg:#0b1120;
+  --primary:#4f8cff; --accent:#46d39a; --ring:#7aa7ff;
+  --emerald:#4cd38a; --emerald-hover:#7fe3aa; --emerald-soft:rgb(76 211 138 / .16);
+  --rose:#ff6b86; --rose-soft:rgb(255 107 134 / .16); --amber:#f5b84d; --amber-soft:rgb(245 184 77 / .15);
+  --info:#6eb8ff;
+  --wa:#22c55e; --wa-hover:#4ade80;
+  --radius:16px; --ease:cubic-bezier(.22,1,.36,1);
+  --shadow:0 1px 2px rgb(0 0 0 / .32),0 20px 40px -18px rgb(0 0 0 / .8);
+  --z-sheet:50; --z-scrim:40; --z-foco:80; --z-toast:90;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{height:100%;overscroll-behavior:none}
+body{height:100%;margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button,a,input,select,textarea{font:inherit}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:8px}
+.skip{position:absolute;left:-9999px;top:8px;background:var(--ink);color:#08111f;padding:8px 14px;border-radius:8px;z-index:99}
+.skip:focus-visible{left:8px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.icon{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.app{height:100dvh;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+
+/* Cabeçalho compacto: contexto + resumo, sem cartões soltos */
+.topbar{flex:none;background:var(--surface);border-bottom:1px solid var(--border);padding:14px 20px 0}
+.topline{display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+.topline h1{font-size:22px;line-height:1.1;margin:0;letter-spacing:-.02em;text-wrap:balance}
+.topline p{margin:5px 0 0;color:var(--muted);font-size:13px}
+.resumo{display:grid;grid-template-columns:minmax(150px,1.25fr) minmax(112px,1fr) minmax(128px,1fr);gap:0;align-items:end;flex:none}
+.metrica{min-width:0;display:flex;flex-direction:column;justify-content:flex-end;padding:0 20px}
+.metrica:first-child{padding-left:0}
+.metrica+.metrica{border-left:1px solid var(--border)}
+.metrica b{display:block;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}
+.metrica span{display:block;margin-top:5px;color:var(--muted);font-size:12px;white-space:nowrap}
+.metrica.divida b{color:var(--rose);font-size:28px}
+.metrica.divida span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--rose);margin-right:6px;vertical-align:1px}
+.metrica.pendencias b{color:var(--amber)}
+.parcelas-seletor{display:flex;align-items:center;gap:12px;padding:11px 0 10px;margin-top:12px;border-top:1px solid var(--border);min-width:0}
+.parcelas-titulo{flex:none;font-size:12.5px;font-weight:750;line-height:1.25}
+.parcelas-titulo small{display:block;margin-top:2px;color:var(--muted);font-size:11px;font-weight:500}
+.parcelas-trilha{display:flex;flex:1;position:relative;min-width:0;gap:6px;align-items:center;overflow-x:auto;padding:2px;scrollbar-width:none}
+.parcelas-trilha::before{content:"";position:absolute;left:10px;right:10px;top:50%;height:2px;transform:translateY(-50%);background:var(--border);border-radius:99px}
+.parcelas-trilha::-webkit-scrollbar{display:none}
+.parcela-btn{position:relative;z-index:1;flex:none;min-width:36px;height:34px;padding:0 9px;border:1px solid var(--border-strong);border-radius:10px;background:var(--surface);color:var(--ink);font-size:12px;font-weight:750;cursor:pointer;transition:background-color .16s var(--ease),border-color .16s var(--ease),color .16s var(--ease),transform .12s var(--ease)}
+.parcela-btn:hover{border-color:var(--emerald);color:var(--emerald)}
+.parcela-btn:active{transform:translateY(1px)}
+.parcela-btn[aria-pressed="true"]{background:var(--info);border-color:var(--info);color:#08111f}
+.parcela-btn.parcela-todas{min-width:76px}
+.parcela-btn.parcela-todas[aria-pressed="true"]{background:var(--emerald);border-color:var(--emerald);color:#07160d}
+.parcela-resumo{flex:none;margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.toolbar{display:flex;gap:8px;align-items:center;padding:2px 0 12px;min-width:0}
+.chips{display:flex;gap:6px;align-items:center;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:600;cursor:pointer;transition:border-color .16s var(--ease),background-color .16s var(--ease),color .16s var(--ease),transform .12s var(--ease)}
+.chip:hover{border-color:var(--emerald);color:var(--emerald)}
+.chip[aria-pressed="true"]{background:var(--info);color:#08111f;border-color:var(--info)}
+.chip:active{transform:translateY(1px)}
+.search{display:flex;align-items:center;gap:7px;flex:0 1 240px;min-width:150px;border:1px solid var(--border-strong);border-radius:10px;padding:0 10px;background:var(--surface-soft);transition:border-color .16s var(--ease),background-color .16s var(--ease)}
+.search input{border:0;flex:1;min-width:0;padding:8px 0;background:transparent;color:var(--ink);font-size:13px}
+.search:focus-within{outline:2px solid var(--emerald);outline-offset:1px;background:var(--surface)}
+.search input:focus-visible{outline:none}
+
+/* Duas superfícies, dois scrolls. A página nunca rola. */
+.layout{flex:1;min-height:0;display:grid;grid-template-columns:minmax(330px,5fr) minmax(480px,7fr);gap:12px;padding:12px 16px 16px}
+.panel{min-height:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+.list-head{flex:none;padding:14px 16px 11px;border-bottom:1px solid var(--border);background:var(--surface)}
+.list-head h2{margin:0;font-size:15px;letter-spacing:-.01em}
+.list-head p{margin:3px 0 0;color:var(--muted);font-size:12px}
+.conv-list{flex:1;min-height:0;list-style:none;margin:0;padding:6px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.conv{display:flex;gap:11px;align-items:center;width:100%;text-align:left;background:transparent;border:0;border-radius:12px;padding:11px 10px;cursor:pointer;min-width:0;transition:background-color .16s var(--ease),box-shadow .16s var(--ease)}
+.conv:hover{background:var(--surface-soft)}
+.conv[aria-current="true"]{background:var(--emerald-soft);box-shadow:inset 0 0 0 1px rgb(4 120 87 / .12)}
+.ava{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:750;font-size:12px;letter-spacing:.02em;background:var(--ava-bg,#e1ebf3);color:var(--ava-fg,#335b7d)}
+.conv[aria-current="true"] .ava{background:var(--emerald-soft);color:var(--emerald)}
+.conv .mid{flex:1;min-width:0}
+.conv .nome{display:block;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv .sub{display:flex;align-items:center;gap:6px;margin-top:4px;color:var(--muted);font-size:11.5px;min-width:0;white-space:nowrap;overflow:hidden}
+.sub-line{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.mini-tag{flex:none;border-radius:5px;padding:2px 5px;font-size:9.5px;line-height:1.2;font-weight:750}
+.mini-tag.prioridade{background:var(--rose-soft);color:var(--rose)}
+.mini-tag.contato-pendente{background:var(--amber-soft);color:var(--amber)}
+.conv .right{text-align:right;flex:none}
+.conv .val{font-weight:750;color:var(--rose);font-size:14px;font-variant-numeric:tabular-nums}
+.conv .quando{display:block;margin-top:4px;font-size:11.5px;color:var(--muted)}
+.badge{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:3px 8px;background:var(--emerald-soft);color:var(--emerald)}
+.empty{flex:1;display:grid;place-content:center;text-align:center;padding:30px 20px;color:var(--muted)}
+.empty[hidden]{display:none}
+.empty b{display:block;color:var(--ink);font-size:17px;margin:8px 0 4px}
+.empty-mark{width:42px;height:42px;margin:auto;border-radius:50%;display:grid;place-items:center;background:var(--emerald-soft);color:var(--emerald)}
+
+/* Ficha: identidade e ação fixas; o plano rola dentro dela */
+.ficha{position:relative}
+.sheet-handle{display:none}
+.ficha-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 20px 20px;scrollbar-gutter:stable}
+.ficha-head{display:flex;gap:12px;align-items:center}
+.ficha-head>div{flex:1}
+.ficha .fechar-ficha{display:none}
+.ficha-head .ava{width:46px;height:46px;font-size:14px}
+.ficha h3{margin:0;font-size:19px;letter-spacing:-.02em;text-wrap:balance}
+.ficha .meta{color:var(--muted);font-size:12.5px;margin-top:3px;overflow-wrap:anywhere}
+.saldo{margin:16px 0 14px;padding:0 0 14px;border-bottom:1px solid var(--border)}
+.saldo small{display:block;color:var(--muted);font-weight:600;font-size:12px}
+.saldo b{display:block;margin-top:4px;font-size:29px;line-height:1.15;letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:var(--rose)}
+.saldo span{display:block;margin-top:5px;color:var(--muted);font-size:12.5px}
+.acoes{display:grid;gap:8px}
+.acoes .row{display:flex;gap:8px}.acoes .row .btn{flex:1;min-width:0}
+.btn{display:inline-flex;align-items:center;gap:8px;justify-content:center;border-radius:10px;min-height:40px;padding:9px 13px;font-weight:700;font-size:13px;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink);cursor:pointer;text-decoration:none;transition:border-color .16s var(--ease),background-color .16s var(--ease),color .16s var(--ease),transform .12s var(--ease)}
+.btn:hover{border-color:var(--emerald);color:var(--emerald)}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-wa{background:var(--wa);border-color:var(--wa);color:#052e16;width:100%}
+.btn-wa:hover{background:var(--wa-hover);border-color:var(--wa-hover);color:#052e16}
+.btn-primary{background:var(--primary);border-color:var(--primary);color:#08111f}
+.btn-primary:hover{background:var(--info);border-color:var(--info);color:#08111f}
+.btn-ghost{border-color:transparent;background:transparent;color:var(--emerald);min-height:32px;padding:5px 8px}
+.btn-ghost:hover{background:var(--emerald-soft);border-color:transparent}
+.contato{margin:14px 0 0;padding:10px 12px;border-radius:10px;background:var(--surface-soft);font-size:12.5px;color:var(--muted)}
+.contato b{color:var(--ink)}
+.nota-box{margin-top:8px;background:var(--amber-soft);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--amber)}
+.nota-box b{color:var(--amber)}
+.secao{display:flex;align-items:center;justify-content:space-between;margin:18px 0 6px;font-size:13px;font-weight:750;color:var(--ink)}
+.secao small{font-size:11.5px;font-weight:500;color:var(--muted)}
+.plano-progresso{display:flex;gap:3px;height:8px;margin:2px 0 12px}
+.plano-progresso .seg{flex:1;height:100%;border-radius:99px;background:#243047;transform-origin:left center;animation:segIn .28s var(--ease) both;animation-delay:calc(var(--i,0)*22ms)}
+.plano-progresso .seg-paga{background:var(--emerald)}
+.plano-progresso .seg-vencida{background:var(--rose)}
+.plano-progresso .seg-cancelada{background:#31415d}
+.plano-progresso .seg.fora{opacity:.3}
+@keyframes segIn{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.legenda-plano{display:flex;gap:14px;margin:-4px 0 10px;color:var(--muted);font-size:11px}
+.legenda-plano span{display:inline-flex;align-items:center;gap:5px}
+.legenda-plano .lg{width:16px;height:5px;border-radius:99px;display:inline-block}
+.legenda-plano .lg.paga{background:var(--emerald)}
+.legenda-plano .lg.vencida{background:var(--rose)}
+.legenda-plano .lg.futuro{background:#243047}
+.parcelas{border-top:1px solid var(--border)}
+.linha{display:grid;grid-template-columns:minmax(110px,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);min-width:0}
+.linha-right{display:grid;grid-template-columns:96px 132px 62px;align-items:center;gap:8px;width:306px;min-width:0}
+.linha-right>.pill{justify-self:start}
+.payer-slot{min-width:62px;text-align:right}
+.linha .p{font-weight:700;font-size:13px}
+.linha .d{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.linha .v{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap;font-size:13px;text-align:right}
+.linha.vencida{background:linear-gradient(90deg,var(--rose-soft),transparent 70%)}
+.linha.fora-selecao{opacity:.42}
+.pill{font-size:10.5px;font-weight:750;border-radius:999px;padding:3px 7px;white-space:nowrap}
+.p-venc{background:var(--rose-soft);color:var(--rose)} .p-paga{background:var(--emerald-soft);color:var(--emerald)} .p-vencer{background:#243047;color:var(--muted)}
+textarea{width:100%;border:1px solid var(--border-strong);border-radius:10px;padding:10px 12px;min-height:64px;resize:vertical;background:var(--surface);color:var(--ink);font-size:13px}
+
+/* Feedback e Modo Foco */
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--surface);border:1px solid var(--border-strong);color:var(--ink);border-radius:12px;padding:11px 17px;font-weight:650;font-size:13px;z-index:var(--z-toast);transition:opacity .22s var(--ease),transform .22s var(--ease);max-width:90vw;text-align:center;box-shadow:var(--shadow)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast{display:flex;align-items:center;gap:12px}
+.toast-msg{min-width:0}
+.toast-action{flex:none;border:1px solid var(--border-strong);background:transparent;color:var(--accent);border-radius:8px;padding:5px 10px;font-weight:750;font-size:12.5px;cursor:pointer}
+.toast-action:hover{background:var(--emerald-soft)}
+.foco{position:fixed;inset:0;background:rgb(8 15 27 / .72);display:none;align-items:center;justify-content:center;padding:16px;z-index:var(--z-foco)}
+.foco.open{display:flex}
+.foco-card{background:var(--surface);border-radius:20px;max-width:560px;width:100%;max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;padding:22px;animation:pop .24s var(--ease);box-shadow:0 24px 60px rgb(0 0 0 / .3)}
+@keyframes pop{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.foco-card h3{margin:6px 0 2px;font-size:21px;letter-spacing:-.02em}
+.bar{height:6px;background:#243047;border-radius:99px;overflow:hidden;margin:12px 0}
+.bar i{display:block;width:100%;height:100%;background:var(--emerald);transform:scaleX(0);transform-origin:left center;transition:transform .3s var(--ease)}
+.scrim{display:none}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;scroll-behavior:auto !important}}
+@media (max-width:1100px){.layout{grid-template-columns:minmax(310px,5fr) minmax(420px,7fr)}.resumo{grid-template-columns:minmax(135px,1.25fr) minmax(100px,1fr) minmax(118px,1fr)}.metrica{padding:0 14px}.metrica b{font-size:21px}.metrica span{font-size:11px}}
+@media (max-width:900px){
+  .topbar{padding:12px 14px 0}
+  .topline{display:block}
+  .topline h1{font-size:20px}
+  .topline p{font-size:12px}
+  .resumo{margin-top:12px;grid-template-columns:1.2fr .85fr 1fr;width:100%;gap:0}
+  .metrica{min-width:0;padding:0 12px}
+  .metrica b{font-size:19px}.metrica.divida b{font-size:20px}.metrica span{font-size:10.5px}
+  .parcelas-seletor{flex-wrap:wrap;gap:7px 10px;padding:10px 0 9px}
+  .parcelas-trilha{order:3;flex-basis:100%}
+  .parcela-btn{min-width:34px;height:36px}
+  .toolbar{flex-wrap:wrap;padding:2px 0 10px}
+  .chips{order:2;flex-basis:100%}
+  .search{order:1;flex:1;max-width:none}
+  .layout{display:block;padding:10px}
+  .layout>.panel:first-child{height:100%}
+  .ficha{position:fixed;left:0;right:0;bottom:0;max-height:86dvh;border-radius:20px 20px 0 0;transform:translateY(105%);transition:transform .28s var(--ease);z-index:var(--z-sheet);padding-bottom:env(safe-area-inset-bottom)}
+  .ficha.open{transform:none}
+  .sheet-handle{display:block;width:42px;height:5px;border-radius:99px;background:var(--border-strong);margin:9px auto 0;flex:none}
+  .ficha-scroll{padding:12px 16px 18px}
+  .ficha-head{align-items:flex-start;gap:8px}
+  .ficha h3{font-size:18px;text-wrap:wrap}
+  .ficha-head .ava{width:42px;height:42px;margin-top:2px}
+  .ficha .fechar-ficha{display:inline-flex;flex:none;padding-inline:6px;align-self:flex-start;margin-top:2px}
+  .linha-right{grid-template-columns:86px minmax(100px,auto);gap:5px 8px;width:auto}
+  .payer-slot{grid-column:1/-1;justify-self:end;min-width:0}
+  .scrim{display:block;position:fixed;inset:0;background:rgb(8 15 27 / .5);z-index:var(--z-scrim);opacity:0;pointer-events:none;transition:opacity .2s var(--ease)}
+  .scrim.show{opacity:1;pointer-events:auto}
+  .linha{grid-template-columns:minmax(90px,1fr) auto;gap:6px 10px}
+  .linha .payer{grid-column:1/-1;justify-self:end;margin-top:-4px}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#lista">Ir para a lista de clientes</a>
+
+<div class="app">
+<header class="topbar">
+  <div class="topline">
+    <div>
+      <h1>Recebimentos</h1>
+      <p>Cobrança das parcelas <span id="escopoResumo">P2 a P12</span> · escolha um cliente</p>
+    </div>
+    <div class="resumo" aria-label="Resumo da cobrança">
+      <div class="metrica divida"><b id="kFalta">R$ 0,00</b><span>falta receber</span></div>
+      <div class="metrica"><b id="kQuem">0</b><span>clientes devendo</span></div>
+      <div class="metrica pendencias"><b id="kHoje">0</b><span>sem contato hoje</span></div>
+    </div>
+  </div>
+  <div class="parcelas-seletor">
+    <div class="parcelas-titulo">Parcelas para cobrar<small>P1 fica fora</small></div>
+    <div class="parcelas-trilha" id="trilhaParcelas" role="group" aria-label="Escolher as parcelas de P2 a P12 para cobrar"></div>
+    <span class="parcela-resumo" id="parcelaResumo" aria-live="polite"></span>
+  </div>
+  <div class="toolbar">
+    <div class="chips" role="group" aria-label="Filtrar clientes">
+      <button class="chip" type="button" data-f="todos" aria-pressed="true">Todos devendo</button>
+      <button class="chip" type="button" data-f="muito" aria-pressed="false">Devendo há muito tempo</button>
+      <button class="chip" type="button" data-f="recente" aria-pressed="false">Venceu há pouco</button>
+      <button class="chip" type="button" data-f="semcontato" aria-pressed="false">Sem contato hoje</button>
+      <button class="chip" type="button" data-f="emdiaprox" aria-pressed="false">Em dia, vence logo</button>
+    </div>
+    <form class="search" id="formBusca" role="search">
+      <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <label class="sr-only" for="busca">Buscar cliente pelo nome ou telefone</label>
+      <input id="busca" name="busca" type="search" placeholder="Buscar nome ou telefone…" autocomplete="off" spellcheck="false">
+    </form>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="panel" aria-labelledby="tit-lista">
+    <div class="list-head">
+      <h2 id="tit-lista">Clientes devendo</h2>
+      <p id="listaHint">Maior dívida primeiro · toque para abrir a ficha</p>
+    </div>
+    <ul class="conv-list" id="lista"></ul>
+    <div class="empty" id="vazio" hidden>
+      <span class="empty-mark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
+      <b id="vazioTitulo">Ninguém devendo nestas parcelas</b>
+      <span id="vazioTexto">Todas as parcelas escolhidas estão pagas.</span>
+    </div>
+  </section>
+
+  <aside class="panel ficha" id="ficha" aria-labelledby="fichaNome">
+    <span class="sheet-handle" aria-hidden="true"></span>
+    <div class="ficha-scroll" id="fichaConteudo"></div>
+  </aside>
+</main>
+</div>
+<div class="scrim" id="scrim"></div>
+
+<div class="foco" id="foco" role="dialog" aria-modal="true" aria-label="Cobrar um cliente de cada vez">
+  <div class="foco-card" id="focoCard"></div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-msg" id="toastMsg"></span><button class="toast-action" type="button" id="toastAction" hidden>Desfazer</button></div>
+
+<script>
+const brl = new Intl.NumberFormat("pt-BR", {style:"currency", currency:"BRL"});
+const dataFmt = new Intl.DateTimeFormat("pt-BR", {day:"2-digit", month:"2-digit"});
+const hoje = new Date(2026, 11, 15); // 15/12/2026 (dado fictício)
+function diasAtraso(venc){ return Math.max(0, Math.floor((hoje - venc)/864e5)); }
+function mk(n, valor, status, vencStr){ const [d,m]=vencStr.split("/").map(Number); const venc=new Date(2026,m-1,d); return {n, valor, status, venc, dias: status==="vencida" ? diasAtraso(venc) : 0}; }
+
+// status: paga | vencida | vencer | cancelada
+const CLIENTES = [
+  {id:1, nome:"Camila Torres Vieira", tel:"(11) 94321-6655", pdv:"PDV Sul", func:"Diego Santos", último:"Ligação · 08/12 — não atendeu (3ª tentativa)", semContato:true,
+   nota:"O número chama e cai. Tentar contato alternativo do cadastro.",
+   parcelas:[mk(2,1105.75,"paga","15/08"),mk(3,1105.75,"vencida","15/09"),mk(4,1105.75,"vencida","15/10"),mk(5,1105.75,"vencida","15/11"),mk(6,1105.75,"vencida","15/12"),mk(7,1105.75,"vencer","15/01"),mk(8,1105.75,"vencer","15/02"),mk(9,1105.75,"vencer","15/03"),mk(10,1105.75,"vencer","15/04"),mk(11,1105.75,"vencer","15/05"),mk(12,1105.75,"vencer","15/06")]},
+  {id:2, nome:"Roberto Almeida Prado", tel:"(11) 97654-2210", pdv:"PDV Sul", func:"Diego Santos", último:"WhatsApp · hoje, 09:12 — mensagem enviada (P3)", semContato:false,
+   nota:"Prometeu pagar a P3 até sexta. Se não pagar, ligar cobrando as três.",
+   parcelas:[mk(2,1240,"paga","20/08"),mk(3,1240,"vencida","20/09"),mk(4,1240,"vencida","20/10"),mk(5,1240,"vencida","20/11"),mk(6,1240,"vencer","20/12"),mk(7,1240,"vencer","20/01"),mk(8,1240,"vencer","20/02"),mk(9,1240,"vencer","20/03"),mk(10,1240,"vencer","20/04"),mk(11,1240,"vencer","20/05"),mk(12,1240,"vencer","20/06")]},
+  {id:3, nome:"Mariana Duarte Lopes", tel:"(11) 98765-4321", pdv:"PDV Central", func:"Carla Mendes", último:"WhatsApp · hoje, 09:12 — mensagem enviada (P5)", semContato:false,
+   nota:"Disse que paga a P5 até sexta. Pediu boleto atualizado por WhatsApp.",
+   parcelas:[mk(2,932.4,"paga","15/08"),mk(3,932.4,"paga","15/09"),mk(4,932.4,"paga","15/10"),mk(5,932.4,"vencida","15/11"),mk(6,932.4,"vencida","15/12"),mk(7,932.4,"vencer","15/01"),mk(8,932.4,"vencer","15/02"),mk(9,932.4,"vencer","15/03"),mk(10,932.4,"vencer","15/04"),mk(11,932.4,"vencer","15/05"),mk(12,932.4,"vencer","15/06")]},
+  {id:4, nome:"Beatriz Cardoso Lima", tel:"(11) 91098-3322", pdv:"PDV Sul", func:"Diego Santos", último:"", semContato:true, nota:"",
+   parcelas:[mk(2,875.5,"paga","15/08"),mk(3,875.5,"paga","15/09"),mk(4,875.5,"paga","15/10"),mk(5,875.5,"vencida","15/11"),mk(6,875.5,"vencida","15/12"),mk(7,875.5,"vencer","15/01"),mk(8,875.5,"vencer","15/02"),mk(9,875.5,"vencer","15/03"),mk(10,875.5,"vencer","15/04"),mk(11,875.5,"vencer","15/05"),mk(12,875.5,"vencer","15/06")]},
+  {id:5, nome:"Fernando Ribeiro Souza", tel:"(11) 95432-7766", pdv:"PDV Central", func:"Bruno Lima", último:"Ligação · ontem — pediu para ligar à tarde", semContato:true, nota:"Só atender depois das 15h.",
+   parcelas:[mk(2,785,"paga","20/08"),mk(3,785,"paga","20/09"),mk(4,785,"vencida","20/10"),mk(5,785,"vencida","20/11"),mk(6,785,"vencer","20/12"),mk(7,785,"vencer","20/01"),mk(8,785,"vencer","20/02"),mk(9,785,"vencer","20/03"),mk(10,785,"vencer","20/04"),mk(11,785,"vencer","20/05"),mk(12,785,"vencer","20/06")]},
+  {id:6, nome:"André Luiz Martins", tel:"(11) 92109-4433", pdv:"PDV Central", func:"Carla Mendes", último:"", semContato:true, nota:"",
+   parcelas:[mk(2,990,"paga","15/08"),mk(3,990,"paga","15/09"),mk(4,990,"paga","15/10"),mk(5,990,"paga","15/11"),mk(6,990,"vencer","15/12"),mk(7,990,"vencer","15/01"),mk(8,990,"vencer","15/02"),mk(9,990,"vencer","15/03"),mk(10,990,"vencer","15/04"),mk(11,990,"vencer","15/05"),mk(12,990,"vencer","15/06")]},
+  {id:7, nome:"Juliana Ferreira Costa", tel:"(11) 96543-8871", pdv:"PDV Norte", func:"Carla Mendes", último:"", semContato:true, nota:"",
+   parcelas:[mk(2,618.9,"paga","15/08"),mk(3,618.9,"paga","15/09"),mk(4,618.9,"paga","15/10"),mk(5,618.9,"paga","15/11"),mk(6,618.9,"paga","15/12"),mk(7,618.9,"vencida","15/12"),mk(8,618.9,"vencer","15/01"),mk(9,618.9,"vencer","15/03"),mk(10,618.9,"vencer","15/04"),mk(11,618.9,"vencer","15/05"),mk(12,618.9,"vencer","15/06")]},
+];
+const TODAS_AS_PARCELAS = [2,3,4,5,6,7,8,9,10,11,12];
+const state = { filtro:"todos", busca:"", parcela:"todas", selecionado: CLIENTES[2].id };
+const parcelasSelecionadas = () => state.parcela==="todas" ? TODAS_AS_PARCELAS : [Number(state.parcela)];
+const noEscopo = p => parcelasSelecionadas().includes(p.n);
+const rotuloEscopo = () => state.parcela==="todas" ? "P2 a P12" : `só a P${state.parcela}`;
+const vencidas = c => c.parcelas.filter(p=>p.status==="vencida" && noEscopo(p));
+const valorVencido = c => vencidas(c).reduce((s,p)=>s+p.valor,0);
+const maiorAtraso = c => Math.max(0, ...vencidas(c).map(p=>p.dias));
+const iniciais = n => n.split(" ").filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+const CORES_AVATAR=[["#7aa7ff","#08111f"],["#f5b84d","#231602"],["#46d39a","#071711"],["#ff6b86","#22070d"],["#6eb8ff","#08111f"],["#c084fc","#1c0a2e"]];
+const corAvatar = c => c.cor || CORES_AVATAR[c.id % CORES_AVATAR.length];
+const avaHtml = (c,cls="ava") => { const [bg,fg]=corAvatar(c); return `<span class="${cls}" style="--ava-bg:${bg};--ava-fg:${fg}" aria-hidden="true">${iniciais(c.nome)}</span>`; };
+const waLink = c => `https://wa.me/55${c.tel.replace(/\D/g,"")}?text=${encodeURIComponent(`Olá, ${c.nome.split(" ")[0]}! Aqui é da administradora do seu consórcio. Você tem ${vencidas(c).length} parcela(s) vencida(s) totalizando ${brl.format(valorVencido(c))}. Podemos resolver?`)}`;
+function fraseAtraso(c){ const d=maiorAtraso(c); if(!vencidas(c).length) return "em dia"; if(!d) return "venceu hoje"; if(d<=7) return `venceu há ${d} ${d===1?"dia":"dias"}`; return `devendo há ${d} dias`; }
+function renderTrilha(){
+  const trilha=document.querySelector("#trilhaParcelas");
+  trilha.innerHTML = `<button class="parcela-btn parcela-todas" type="button" data-parcela="todas" aria-pressed="${state.parcela==="todas"}" aria-label="Cobrar todas as parcelas de P2 a P12">P2 a P12</button>` +
+    TODAS_AS_PARCELAS.map(n=>`<button class="parcela-btn" type="button" data-parcela="${n}" aria-pressed="${String(state.parcela)===String(n)}" aria-label="Cobrar só a parcela P${n}">P${n}</button>`).join("");
+  document.querySelector("#escopoResumo").textContent = rotuloEscopo();
+  document.querySelector("#parcelaResumo").textContent = state.parcela==="todas" ? "as 11 juntas" : "só esta parcela";
+  document.querySelector("#vazioTitulo").textContent = `Ninguém devendo ${state.parcela==="todas"?"nestas parcelas":`na P${state.parcela}`}`;
+  document.querySelector("#vazioTexto").textContent = state.parcela==="todas" ? "Todas as parcelas de P2 a P12 estão pagas." : `A parcela P${state.parcela} está paga para todo mundo na lista.`;
+}
+function filtrar(){
+  return CLIENTES.filter(c=>{
+    const v=vencidas(c), d=maiorAtraso(c);
+    if(state.filtro==="todos" && !v.length) return false;
+    if(state.filtro==="muito" && !(d>60)) return false;
+    if(state.filtro==="recente" && !(v.length && d<=45)) return false;
+    if(state.filtro==="semcontato" && !c.semContato) return false;
+    if(state.filtro==="emdiaprox" && v.length) return false;
+    if(state.busca && !`${c.nome} ${c.tel}`.toLowerCase().includes(state.busca)) return false;
+    return true;
+  }).sort((a,b)=> valorVencido(b)-valorVencido(a) || maiorAtraso(b)-maiorAtraso(a));
+}
+
+let toastTimer, toastActionFn=null;
+function toast(msg, opts={}){
+  const el=document.querySelector("#toast"), btn=document.querySelector("#toastAction");
+  document.querySelector("#toastMsg").textContent=msg;
+  toastActionFn=opts.onAction||null;
+  btn.hidden=!toastActionFn;
+  if(toastActionFn) btn.textContent=opts.actionLabel||"Desfazer";
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.classList.remove("show"), toastActionFn?6500:2800);
+}
+document.querySelector("#toastAction").addEventListener("click", ()=>{ document.querySelector("#toast").classList.remove("show"); clearTimeout(toastTimer); toastActionFn?.(); });
+
+/* Histórico simples: snapshot antes/depois para desfazer e refazer */
+const undoStack=[], redoStack=[];
+const snapshotClientes=()=>structuredClone(CLIENTES);
+function restaurarClientes(snap){ snap.forEach((s,i)=>Object.assign(CLIENTES[i], structuredClone(s))); }
+function atualizaTudo(){ renderTopo(); renderLista(); renderFicha(); if(document.querySelector("#foco").classList.contains("open")) renderFoco(); }
+function registrarAcao(rotulo, mudar){
+  const antes=snapshotClientes();
+  mudar();
+  const depois=snapshotClientes();
+  undoStack.push({rotulo, antes, depois});
+  redoStack.length=0;
+}
+function desfazer(){
+  const item=undoStack.pop(); if(!item) return false;
+  restaurarClientes(item.antes); redoStack.push(item); atualizaTudo();
+  toast(`Desfeito: ${item.rotulo}`, {actionLabel:"Refazer", onAction:refazer});
+  return true;
+}
+function refazer(){
+  const item=redoStack.pop(); if(!item) return false;
+  restaurarClientes(item.depois); undoStack.push(item); atualizaTudo();
+  toast(`Refeito: ${item.rotulo}`, {actionLabel:"Desfazer", onAction:desfazer});
+  return true;
+}
+function toastComDesfazer(msg){ toast(msg, {actionLabel:"Desfazer", onAction:desfazer}); }
+
+function renderTopo(){
+  const devendo = CLIENTES.filter(c=>vencidas(c).length);
+  document.querySelector("#kFalta").textContent = brl.format(devendo.reduce((s,c)=>s+valorVencido(c),0));
+  document.querySelector("#kQuem").textContent = devendo.length;
+  document.querySelector("#kHoje").textContent = devendo.filter(c=>c.semContato).length;
+  renderTrilha();
+}
+function renderLista(){
+  const lista = filtrar();
+  document.querySelector("#vazio").hidden = lista.length>0;
+  document.querySelector("#tit-lista").textContent = lista.length ? `Clientes devendo (${lista.length})` : "Clientes devendo";
+  document.querySelector("#lista").innerHTML = lista.map(c=>{
+    const v=vencidas(c), d=maiorAtraso(c);
+    const sel = c.id===state.selecionado;
+    return `<li><button type="button" class="conv" data-sel="${c.id}" aria-current="${sel}">
+      ${avaHtml(c)}
+      <span class="mid"><span class="nome">${c.nome}</span><span class="sub"><span class="sub-line">${fraseAtraso(c)}</span>${d>45?`<span class="mini-tag prioridade">cobrar primeiro</span>`:""}${c.semContato?`<span class="mini-tag contato-pendente">sem contato</span>`:""}</span></span>
+      <span class="right">${v.length?`<span class="val">${brl.format(valorVencido(c))}</span><span class="quando">${v.length} ${v.length===1?"parcela":"parcelas"}</span>`:`<span class="badge">em dia</span>`}</span>
+    </button></li>`;
+  }).join("");
+}
+function pill(p){
+  if(p.status==="paga") return `<span class="pill p-paga">paga ✓</span>`;
+  if(p.status==="vencida") return `<span class="pill p-venc">vencida há ${p.dias} ${p.dias===1?"dia":"dias"}</span>`;
+  if(p.status==="cancelada") return `<span class="pill p-vencer">cancelada</span>`;
+  return `<span class="pill p-vencer">vence ${dataFmt.format(p.venc)}</span>`;
+}
+function renderFicha(){
+  const c = CLIENTES.find(x=>x.id===state.selecionado) || filtrar()[0] || CLIENTES[0];
+  const v=vencidas(c), total=valorVencido(c), d=maiorAtraso(c);
+  const selecionadas=parcelasSelecionadas();
+  const pagas=c.parcelas.filter(p=>p.status==="paga" && noEscopo(p)).length;
+  const vencidasPlano=c.parcelas.filter(p=>p.status==="vencida").length;
+  const aVencerPlano=c.parcelas.filter(p=>p.status==="vencer").length;
+  const segmentos=c.parcelas.map((p,i)=>`<span class="seg seg-${p.status==="vencer"?"futuro":p.status} ${noEscopo(p)?"":"fora"}" style="--i:${i}" aria-hidden="true"></span>`).join("");
+  const linhas = c.parcelas.map(p=>`
+    <div class="linha ${p.status==="vencida"?"vencida":""} ${noEscopo(p)?"":"fora-selecao"}">
+      <div style="min-width:0"><span class="p">Parcela P${p.n}</span><span class="d">${p.status==="paga"?"paga em":"vencimento"} ${dataFmt.format(p.venc)}</span></div>
+      <span class="linha-right"><span class="v">${brl.format(p.valor)}</span>${pill(p)}<span class="payer-slot">${p.status==="vencida" && noEscopo(p)?`<button class="btn btn-ghost payer" type="button" data-pagar="${p.n}" aria-label="Registrar pagamento da parcela P${p.n}">Receber</button>`:""}</span></span>
+    </div>`).join("");
+  document.querySelector("#fichaConteudo").innerHTML = `
+    <div class="ficha-head">
+      ${avaHtml(c)}
+      <div style="min-width:0">
+        <h3 id="fichaNome">${c.nome}</h3>
+        <div class="meta">${c.tel} · ${c.pdv} · ${c.func}</div>
+        <div class="meta">Consórcio Volkswagen · mostrando ${rotuloEscopo()} · P1 fora</div>
+      </div>
+      <button class="btn btn-ghost fechar-ficha" type="button" id="btnFecharFicha" aria-label="Fechar ficha do cliente">Fechar</button>
+    </div>
+    <div class="saldo">
+      <small>${v.length? "Falta receber deste cliente" : "Situação do cliente"}</small>
+      <b>${v.length? brl.format(total) : "Em dia"}</b>
+      <span>${v.length? `${v.length} ${v.length===1?"parcela vencida":"parcelas vencidas"} em ${rotuloEscopo()} · maior atraso: ${d} dias` : `Nenhuma parcela vencida em ${rotuloEscopo()}.`}</span>
+    </div>
+    <div class="acoes">
+      <a class="btn btn-wa" href="${waLink(c)}" target="_blank" rel="noopener" id="btnWa"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.5 9.4 9.4 0 0 1-4-.9L3 20l1-4.5a8.4 8.4 0 1 1 17-4Z"/><path d="M8.5 8.5c.5 3 2 4.5 5 5l1-1 2 1c0 1.5-1 2-2 2-4 0-7-3-7-7 0-1 .5-2 2-2l1 2-1 1Z"/></svg>Cobrar no WhatsApp</a>
+      <div class="row">
+        <button class="btn" type="button" id="btnCopiar">Copiar telefone</button>
+        <button class="btn btn-primary" type="button" id="btnFoco">Cobrar um de cada vez</button>
+      </div>
+    </div>
+    ${c.último?`<div class="contato"><b>Último contato</b><br>${c.último}</div>`:""}
+    ${c.nota?`<div class="nota-box"><b>Anotação:</b> ${c.nota}</div>`:""}
+    <h4 class="secao">Parcelas do plano <small>${pagas} de ${selecionadas.length} pagas aqui</small></h4>
+    <div class="plano-progresso" role="progressbar" aria-label="${pagas} pagas, ${vencidasPlano} vencidas e ${aVencerPlano} a vencer, de P2 a P12" aria-valuemin="0" aria-valuemax="${c.parcelas.length}" aria-valuenow="${pagas}">${segmentos}</div>
+    <div class="legenda-plano" aria-hidden="true"><span><i class="lg paga"></i>paga</span><span><i class="lg vencida"></i>vencida</span><span><i class="lg futuro"></i>a vencer</span></div>
+    <div class="parcelas">${linhas}</div>
+    <h4 class="secao">Anotar sobre este cliente</h4>
+    <form id="formNota">
+      <label class="sr-only" for="novaNota">Escrever anotação sobre ${c.nome.split(" ")[0]}</label>
+      <textarea id="novaNota" name="novaNota" placeholder="Ex.: disse que paga sexta, pedir boleto…"></textarea>
+      <button class="btn" type="submit" style="margin-top:8px">Salvar anotação</button>
+    </form>`;
+  document.querySelector("#btnWa")?.addEventListener("click", ()=>{ registrarAcao("contato por WhatsApp", ()=>{ c.semContato=false; c.último=`WhatsApp · hoje, agora — mensagem enviada`; }); atualizaTudo(); toastComDesfazer(`Mensagem de cobrança aberta para ${c.nome.split(" ")[0]} ✓`); });
+  document.querySelector("#btnCopiar")?.addEventListener("click", async ()=>{ try{ await navigator.clipboard.writeText(c.tel); toast(`Telefone copiado: ${c.tel} ✓`);}catch{ toast(c.tel);} });
+  document.querySelector("#btnFoco")?.addEventListener("click", abrirFoco);
+  document.querySelector("#btnFecharFicha")?.addEventListener("click", fecharSheetMobile);
+  document.querySelector("#formNota")?.addEventListener("submit", e=>{ e.preventDefault(); const t=document.querySelector("#novaNota").value.trim(); if(!t) return; const notaAnterior=c.nota; registrarAcao("anotação", ()=>{ c.nota=t; }); renderFicha(); toastComDesfazer(notaAnterior? "Anotação atualizada ✓" : "Anotação salva ✓"); });
+  document.querySelectorAll("[data-pagar]").forEach(b=>b.addEventListener("click", ()=>pagar(c, Number(b.dataset.pagar))));
+}
+function pagar(c, n){
+  const p=c.parcelas.find(x=>x.n===n); if(!p) return;
+  registrarAcao(`pagamento da P${n}`, ()=>{ p.status="paga"; });
+  atualizaTudo();
+  toastComDesfazer(`Parcela P${n} paga ✓ ${c.nome.split(" ")[0]} · ${brl.format(p.valor)}`);
+}
+function abrirSheetMobile(){ if(window.matchMedia("(max-width:900px)").matches){ document.querySelector("#ficha").classList.add("open"); document.querySelector("#scrim").classList.add("show"); } }
+function fecharSheetMobile(){ document.querySelector("#ficha").classList.remove("open"); document.querySelector("#scrim").classList.remove("show"); }
+
+/* Modo Foco em linguagem simples */
+let focoFila=[], focoIdx=0, focoFeitos=0, focoVoltar=null;
+function abrirFoco(){
+  focoFila=filtrar().filter(c=>vencidas(c).length);
+  if(!focoFila.length){ toast("Nada para cobrar 🎉"); return; }
+  focoIdx=0; focoFeitos=0; focoVoltar=document.activeElement;
+  document.querySelector("#foco").classList.add("open"); renderFoco();
+}
+function fecharFoco(){ document.querySelector("#foco").classList.remove("open"); renderTopo(); renderLista(); renderFicha(); focoVoltar?.focus?.(); }
+function renderFoco(){
+  const card=document.querySelector("#focoCard");
+  if(focoIdx>=focoFila.length){
+    card.innerHTML=`<div style="text-align:center;padding:18px 4px">
+      <span style="font-size:42px" aria-hidden="true">🎉</span>
+      <h3>Fila zerada!</h3>
+      <p style="color:var(--muted)">Você cobrou ${focoFeitos} cliente(s) agora há pouco. Amanhã a lista recomeça — ninguém devendo, nenhum susto.</p>
+      <button class="btn btn-primary" type="button" id="focoOk" style="margin-top:10px">Voltar para a lista</button></div>`;
+    document.querySelector("#focoOk").addEventListener("click", fecharFoco);
+    document.querySelector("#focoOk")?.focus(); return;
+  }
+  const c=focoFila[focoIdx], v=vencidas(c), d=maiorAtraso(c), pct=Math.round(focoIdx/focoFila.length*100);
+  card.innerHTML=`
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <span style="font-weight:700;color:var(--muted);font-size:13px">COBRAR UM DE CADA VEZ · ${focoIdx+1} DE ${focoFila.length}</span>
+      <button class="btn btn-ghost" type="button" id="focoX" aria-label="Parar de cobrar por enquanto">✕</button>
+    </div>
+    <div class="bar" aria-hidden="true"><i style="transform:scaleX(${pct/100})"></i></div>
+    <h3>${c.nome}</h3>
+    <p style="color:var(--muted);margin:0">${c.tel} · ${fraseAtraso(c)}</p>
+    <div class="saldo"><small>Falta receber</small><b>${brl.format(valorVencido(c))}</b><span>${v.length} parcela(s) vencida(s) · ${c.pdv} · ${c.func}</span></div>
+    ${c.nota?`<div class="nota-box"><b>Anotação:</b> ${c.nota}</div>`:""}
+    ${c.último?`<p><b>Último contato:</b> ${c.último}</p>`:""}
+    <div class="acoes">
+      <a class="btn btn-wa" href="${waLink(c)}" target="_blank" rel="noopener" id="focoWa">💬 Cobrar no WhatsApp</a>
+      <div class="row">
+        <button class="btn" type="button" id="focoDepois">Depois, o próximo →</button>
+        <button class="btn btn-primary" type="button" id="focoPagar">Ele pagou a P${v[0].n} ✓</button>
+      </div>
+    </div>`;
+  document.querySelector("#focoX").addEventListener("click", fecharFoco);
+  document.querySelector("#focoDepois").addEventListener("click", ()=>{ focoIdx++; renderFoco(); });
+  document.querySelector("#focoPagar")?.addEventListener("click", ()=>{ pagar(c, v[0].n); focoFeitos++; focoIdx++; renderFoco(); });
+  document.querySelector("#focoWa")?.addEventListener("click", ()=>{ registrarAcao("contato por WhatsApp", ()=>{ c.semContato=false; c.último="WhatsApp · hoje, agora — mensagem enviada"; }); toastComDesfazer("Cobrança aberta no WhatsApp ✓"); });
+  document.querySelector("#focoWa")?.focus();
+}
+
+/* eventos */
+document.querySelector("#lista").addEventListener("click", e=>{
+  const b=e.target.closest("[data-sel]"); if(!b) return;
+  state.selecionado=Number(b.dataset.sel); renderLista(); renderFicha(); abrirSheetMobile();
+});
+document.querySelector("#trilhaParcelas").addEventListener("click", e=>{
+  const b=e.target.closest("[data-parcela]"); if(!b) return;
+  state.parcela = b.dataset.parcela==="todas" ? "todas" : Number(b.dataset.parcela);
+  const l=filtrar();
+  if(!l.some(c=>c.id===state.selecionado) && l.length) state.selecionado=l[0].id;
+  renderTopo(); renderLista(); renderFicha();
+  toast(state.parcela==="todas" ? "Mostrando P2 a P12 juntas" : `Mostrando só a P${state.parcela}`);
+});
+document.querySelectorAll(".chip").forEach(ch=>ch.addEventListener("click", ()=>{
+  document.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed","false"));
+  ch.setAttribute("aria-pressed","true"); state.filtro=ch.dataset.f;
+  const l=filtrar(); if(l.length) state.selecionado=l[0].id;
+  renderLista(); renderFicha();
+}));
+document.querySelector("#formBusca").addEventListener("submit", e=>e.preventDefault());
+document.querySelector("#busca").addEventListener("input", e=>{
+  state.busca=e.target.value.trim().toLowerCase();
+  const l=filtrar(); if(l.length) state.selecionado=l[0].id;
+  renderLista(); renderFicha();
+});
+document.querySelector("#scrim").addEventListener("click", fecharSheetMobile);
+document.querySelector("#foco").addEventListener("click", e=>{ if(e.target.id==="foco") fecharFoco(); });
+document.addEventListener("keydown", e=>{
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="z" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||"")){ e.preventDefault(); e.shiftKey ? refazer() : desfazer(); return; }
+  if(e.key==="Escape"){ fecharFoco(); fecharSheetMobile(); }
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+    if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||"")) return;
+    const l=filtrar(); let i=l.findIndex(c=>c.id===state.selecionado);
+    i = e.key==="ArrowDown" ? Math.min(l.length-1,i+1) : Math.max(0,i-1);
+    if(l[i]){ e.preventDefault(); state.selecionado=l[i].id; renderLista(); renderFicha(); document.querySelector(`[data-sel="${l[i].id}"]`)?.scrollIntoView({block:"nearest",behavior:"smooth"}); }
+  }
+  if(e.key==="/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||"")){ e.preventDefault(); document.querySelector("#busca")?.focus(); }
+  if(document.querySelector("#foco").classList.contains("open") && e.key==="Tab"){
+    const f=[...document.querySelector("#focoCard").querySelectorAll("button,a")].filter(el=>!el.disabled);
+    if(!f.length) return; const first=f[0], last=f[f.length-1];
+    if(e.shiftKey && document.activeElement===first){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey && document.activeElement===last){ e.preventDefault(); first.focus(); }
+  }
+});
+renderTopo(); renderLista(); renderFicha();
+</script>
+</body>
+</html>

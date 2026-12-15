@@ -49,7 +49,9 @@ async function lerJsonSeguro<T>(resposta: Response): Promise<T> {
 }
 
 export async function listarKanban(): Promise<ResultadoApi<ListagemKanban>> {
-  const resposta = await fetch("/api/leads");
+  // Snapshot completo numa única requisição: filtros, drag-and-drop e badges
+  // são derivados no cliente sobre o conjunto inteiro (sem race entre páginas).
+  const resposta = await fetch("/api/leads?todos=1");
   const json = await lerJsonSeguro<Partial<ListagemKanban> & ApiErro>(resposta);
 
   if (!resposta.ok) {

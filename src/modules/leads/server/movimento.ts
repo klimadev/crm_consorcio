@@ -8,6 +8,7 @@ import {
   executarAutomacoesLeadStageChanged,
 } from "@/lib/whatsapp-automations";
 import { comErroInterno, esquemaIdLead, falha, sucesso, validarEntrada } from "./compartilhado";
+import { registrarHistoricoMovimentacao } from "@/lib/historico-movimentacao";
 
 const esquemaEntradaMoverLead = esquemaMoverLead.extend(esquemaIdLead.shape);
 
@@ -84,10 +85,20 @@ export const moverLead: CasoDeUso<unknown, unknown> = {
         });
         return atualizado;
       });
+      await registrarHistoricoMovimentacao(prisma, {
+        idEmpresa: sessao.id_empresa, idLead: lead.id, tipo: "LEAD_MOVER",
+        de: lead.estagio.nome, para: estagioEfetivo.nome,
+        idUsuario: contexto.id_usuario, origem: contexto.origem ?? "WEB",
+      });
       return sucesso({ lead: leadAtualizado, mensagem: mensagemMovimentacao });
     }
 
     const leadAtualizado = await prisma.lead.update({ where: { id: lead.id }, data: dadosAtualizacao });
+    await registrarHistoricoMovimentacao(prisma, {
+      idEmpresa: sessao.id_empresa, idLead: lead.id, tipo: "LEAD_MOVER",
+      de: lead.estagio.nome, para: estagioEfetivo.nome,
+      idUsuario: contexto.id_usuario, origem: contexto.origem ?? "WEB",
+    });
     const referenciaEvento = `${lead.id}:${Date.now()}`;
     try {
       await cancelarAgendamentosPorLead({

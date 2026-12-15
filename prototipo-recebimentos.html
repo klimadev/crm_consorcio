@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo — Recebimentos (remake Rec1) · Cobrança P2–P12</title>
+<style>
+  :root{
+    --bg:#eef2f6; --surface:#fff; --surface-2:#f8fafc; --border:#dbe4ee; --border-strong:#c3d2e3;
+    --ink:#0f2338; --ink-2:#33506e; --muted:#64798f; --faint:#8fa3b8;
+    --emerald:#047857; --emerald-bg:#e6f4ee; --emerald-strong:#065f46;
+    --rose:#be123c; --rose-bg:#fdecef; --rose-strong:#9f1239;
+    --amber:#b45309; --amber-bg:#fef3c7; --blue:#1d4ed8; --blue-bg:#e8effd;
+    --radius:14px; --shadow:0 10px 30px rgba(15,35,56,.10);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
+  button{font:inherit;cursor:pointer}
+  button:focus-visible,[tabindex]:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .proto-bar{position:sticky;top:0;z-index:50;background:#0f2338;color:#e6eef7}
+  .proto-bar-in{max-width:1440px;margin:0 auto;padding:6px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+  .proto-bar strong{font-size:13px;letter-spacing:.02em}
+  .proto-bar span{color:#9db4cc;font-size:12px}
+  .view-toggle{display:flex;gap:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:3px}
+  .view-toggle button{border:0;background:transparent;color:#cfe0f1;border-radius:999px;padding:6px 14px;font-weight:600;font-size:13px}
+  .view-toggle button[aria-pressed="true"]{background:#fff;color:#0f2338}
+  .page{max-width:1440px;margin:0 auto;padding:10px 16px 16px}
+  /* ------- shell / device (mobile simulation) ------- */
+  .device{transition:max-width .25s ease}
+  .is-mobile .device{max-width:400px;margin:0 auto}
+  .phone-frame{position:relative}
+  .is-mobile .phone-frame{background:#0b1a2b;border-radius:44px;padding:10px;box-shadow:var(--shadow)}
+  .is-mobile .page{background:var(--surface-2);border-radius:36px;overflow:hidden;height:760px;overflow-y:auto;padding:16px 12px 28px}
+  .is-mobile .desktop-only{display:none !important}
+  .is-mobile .mobile-only{display:block !important}
+  .mobile-only{display:none}
+  /* ------- header ------- */
+  .page-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .page-head h1{font-size:17px;margin:0;letter-spacing:-.01em;display:inline}
+  .page-head p{margin:0 0 0 10px;color:var(--muted);font-size:12px;display:inline}
+  .btn{display:inline-flex;align-items:center;gap:7px;border-radius:10px;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink-2);padding:8px 13px;font-weight:600;font-size:13px}
+  .btn:hover{background:var(--surface-2)}
+  .btn-primary{background:var(--emerald);border-color:var(--emerald);color:#fff}
+  .btn-primary:hover{background:var(--emerald-strong)}
+  .btn-ghost{border-color:transparent;background:transparent}
+  .btn-sm{padding:6px 10px;font-size:12px;border-radius:8px}
+  .btn-wa{background:#128c4b;border-color:#128c4b;color:#fff}
+  .btn-wa:hover{background:#0f7a40}
+  /* ------- faixa unica de KPIs (hoje + aging proporcional) ------- */
+  .kpis{border:1px solid var(--border);background:var(--surface);border-radius:12px;margin-bottom:8px;overflow:hidden}
+  .kpi-row{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr}
+  .kpi{text-align:left;border:0;border-left:1px solid #edf2f7;background:transparent;padding:7px 14px 6px;color:var(--ink)}
+  .kpi:first-child{border-left:0}
+  .kpi small{display:block;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+  .kpi b{display:block;font-size:16px;margin:1px 0 0;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .kpi span{display:none}
+  .kpi-main b{font-size:18px;color:var(--ink)}
+  .kpi[data-risk="high"] b{color:var(--rose-strong)}
+  .kpi:hover{background:var(--surface-2)}
+  .kpi[aria-pressed="true"]{background:var(--emerald-bg);box-shadow:inset 0 -3px 0 var(--emerald)}
+  .aging{border-top:1px solid var(--border);padding:6px 14px 7px;background:var(--surface-2)}
+  .aging-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:5px}
+  .aging-head .hint{text-transform:none;letter-spacing:0;font-weight:600;color:var(--faint)}
+  .aging-bar{display:flex;gap:3px;height:9px}
+  .aging-seg{border:0;padding:0;border-radius:4px;min-width:0}
+  .aging-seg:hover{filter:brightness(1.08)}
+  .aging-seg[aria-pressed="true"]{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
+  .aging-labels{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:5px}
+  .aging-lb span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .aging-lb{border:0;background:transparent;text-align:left;padding:2px 4px;border-radius:8px;color:var(--ink-2);display:flex;align-items:center;gap:7px;flex-wrap:nowrap;min-width:0}
+  .aging-lb b{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--ink);white-space:nowrap}
+  .aging-lb .dot{width:8px;height:8px;border-radius:50%;flex:none}
+  .aging-lb>span{color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .aging-lb:hover{background:#fff}
+  .aging-lb[aria-pressed="true"]{box-shadow:inset 0 0 0 1.5px var(--ink-2);background:#fff;padding-left:6px}
+  /* ------- filtros ------- */
+  .filters{border:1px solid var(--border);background:var(--surface);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+  .filters-row{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;align-items:center;padding-bottom:1px}
+  .filters-row>*{flex:none}
+  .filters-row .search{flex:1 1 120px;min-width:100px;max-width:190px}
+  .filters-row select.fsel{flex:0 0 auto}
+  .filters-row .btn-ghost{margin-left:2px;padding:4px 6px}
+  .search{display:flex;align-items:center;gap:8px;border:1px solid var(--border-strong);border-radius:10px;padding:0 10px;background:var(--surface)}
+  .search input{border:0;flex:1;padding:7px 0;font:inherit;background:transparent;color:var(--ink)}
+  .search input:focus-visible{outline:none}
+  select.fsel{border:1px solid var(--border-strong);border-radius:9px;padding:6px 7px;background:var(--surface);color:var(--ink-2);font-weight:600;font-size:12px}
+  .chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:4px 9px;font-weight:600;font-size:11.5px;white-space:nowrap}
+  .chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .chip .sw{width:14px;height:14px;border-radius:4px;border:1.5px solid currentColor;display:inline-grid;place-items:center;font-size:10px;line-height:1}
+  .filters-note{display:none}
+  /* ------- main grid: tabela + gaveta. Scroll geral restaura; cada painel tem TETO de altura e rola sozinho ── */
+  .main-grid{display:grid;grid-template-columns:minmax(0,1fr) 392px;gap:14px;align-items:start}
+  .panel{border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);overflow:hidden}
+  .table-scroll{max-height:min(520px,56dvh);overflow:auto}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-bottom:1px solid var(--border)}
+  .panel-head h2{font-size:14px;margin:0}
+  .panel-head span{color:var(--muted);font-size:12px}
+  table{width:100%;border-collapse:collapse}
+  thead th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;padding:6px 10px;background:var(--surface-2);border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0;z-index:2}
+  tbody td{padding:6px 10px;border-bottom:1px solid #edf2f7;vertical-align:middle}
+  tbody tr.row{cursor:pointer}
+  tbody tr.row:hover{background:var(--surface-2)}
+  tbody tr.row.selected{background:var(--emerald-bg);box-shadow:inset 3px 0 0 var(--emerald)}
+  .client{display:flex;gap:10px;align-items:center;min-width:0}
+  .avatar{width:32px;height:32px;border-radius:50%;background:var(--blue-bg);color:var(--blue);font-weight:800;display:grid;place-items:center;font-size:11px;flex:none}
+  .client b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+  .client small{color:var(--muted);font-size:11px;display:block;white-space:nowrap}
+  .client>span{min-width:0}
+  .mini-regua{display:flex;gap:2px;flex-wrap:nowrap;max-width:196px;overflow:hidden}
+  .mini-regua i{width:16px;height:15px;border-radius:4px;font-style:normal;font-size:8px;font-weight:800;display:grid;place-items:center;border:1px solid transparent;flex:none}
+  .st-paga{background:var(--emerald-bg);color:var(--emerald-strong)}
+  .st-vencida{background:var(--rose-bg);color:var(--rose-strong);border-color:#f3b8c6}
+  .st-a_vencer{background:#edf2f9;color:var(--ink-2)}
+  .st-cancelada{background:#eef1f5;color:var(--faint);text-decoration:line-through}
+  .valor{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .valor small{display:block;font-weight:600;color:var(--muted);font-size:11px}
+  .atraso{font-weight:800;white-space:nowrap}
+  .atraso small{display:block;font-weight:600;color:var(--muted);font-size:11px}
+  .badge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;white-space:nowrap}
+  .b-rose{background:var(--rose-bg);color:var(--rose-strong)}
+  .b-amber{background:var(--amber-bg);color:var(--amber)}
+  .b-emerald{background:var(--emerald-bg);color:var(--emerald-strong)}
+  .b-gray{background:#eef2f7;color:var(--ink-2)}
+  .icon-btn{width:34px;height:34px;border-radius:9px;border:1px solid var(--border);background:var(--surface);display:grid;place-items:center;color:var(--ink-2)}
+  .icon-btn:hover{background:var(--surface-2)}
+  .icon-btn.wa{color:#128c4b}
+  .chev{transition:transform .18s ease}
+  tr.expanded .chev{transform:rotate(180deg)}
+  .accordion-row td{padding:0;background:var(--surface-2)}
+  .accordion-in{padding:14px 16px 16px 58px}
+  .acc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}
+  .acc-stat small{display:block;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+  .acc-stat b{font-size:15px}
+  .acc-note{border:1px solid var(--border);background:var(--surface);border-radius:10px;padding:9px 11px;color:var(--ink-2);font-size:12.5px}
+  .acc-note b{color:var(--ink)}
+  .empty{padding:38px 16px;text-align:center;color:var(--muted)}
+  .empty b{color:var(--ink-2);display:block;font-size:15px;margin-bottom:4px}
+  /* ------- gaveta / ficha (desktop fixa) ------- */
+  .ficha{border:1px solid var(--border-strong);background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);max-height:min(640px,66dvh);overflow-y:auto;position:sticky;top:52px}
+  .ficha-handle{display:none}
+  .ficha-head{padding:12px 14px 10px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#f4faf7,#fff)}
+  .ficha-head .top{display:flex;gap:10px;align-items:flex-start}
+  .ficha-head h3{margin:0;font-size:15px}
+  .ficha-head .sub{color:var(--muted);font-size:12px;margin-top:2px}
+  .ficha-close{display:none;margin-left:auto}
+  .ficha-risk{display:flex;gap:14px;margin-top:8px}
+  .ficha-risk .big b{font-size:19px;display:block;color:var(--rose-strong)}
+  .ficha-risk .big small{color:var(--muted);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+  .ficha-risk .side{font-size:12.5px;color:var(--ink-2)}
+  .ficha-risk .side b{color:var(--ink)}
+  .ficha-actions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .ficha-sec{padding:10px 14px;border-bottom:1px solid #edf2f7}
+  .ficha-sec:last-child{border-bottom:0}
+  .ficha-sec h4{margin:0 0 9px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .regua{display:grid;grid-template-columns:repeat(11,1fr);gap:4px}
+  .regua .cell{border-radius:7px;padding:4px 1px 3px;text-align:center;border:1px solid transparent}
+  .regua .cell b{display:block;font-size:11px}
+  .regua .cell span{display:block;font-size:9px;font-weight:700;margin-top:1px}
+  .legenda{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:9px;color:var(--muted);font-size:11.5px}
+  .legenda i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:4px;font-style:normal;vertical-align:-1px}
+  .pend{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px dashed #e3ebf3}
+  .pend:last-child{border-bottom:0}
+  .pend .pnum{font-weight:800;background:var(--rose-bg);color:var(--rose-strong);border-radius:8px;padding:5px 8px;font-size:12px}
+  .pend .pinfo{flex:1;min-width:0}
+  .pend .pinfo b{display:block;font-size:13px}
+  .pend .pinfo small{color:var(--muted);font-size:11.5px}
+  .timeline{list-style:none;margin:0;padding:0}
+  .timeline li{display:flex;gap:9px;padding:6px 0;font-size:12.5px;color:var(--ink-2)}
+  .timeline .tdot{width:9px;height:9px;border-radius:50%;background:var(--emerald);margin-top:5px;flex:none}
+  .timeline .tdot.pendc{background:var(--amber)}
+  .timeline small{color:var(--muted);display:block;font-size:11px}
+  .nota-box{width:100%;border:1px solid var(--border-strong);border-radius:10px;padding:9px 10px;font:inherit;font-size:13px;color:var(--ink-2);background:var(--surface-2);resize:vertical;min-height:56px}
+  .quick-save{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .backdrop{display:none}
+  /* lote bar */
+  .lote-bar{margin-top:10px;background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;display:none;align-items:center;gap:10px;flex-wrap:wrap;box-shadow:var(--shadow)}
+  .lote-bar.show{display:flex}
+  .lote-bar .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
+  /* ------- mobile cards ------- */
+  .m-card{border:1px solid var(--border);background:var(--surface);border-radius:16px;padding:13px 14px;margin-bottom:10px;text-align:left;width:100%}
+  .m-card .m-top{display:flex;gap:10px;align-items:center}
+  .m-card h3{margin:0;font-size:15px;flex:1;min-width:0}
+  .m-card .m-sub{color:var(--muted);font-size:12px;margin-top:1px}
+  .m-mid{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:11px}
+  .m-mid .valor{font-size:17px}
+  .m-acc{display:none;margin-top:10px;border-top:1px dashed var(--border);padding-top:10px}
+  .m-card.expanded .m-acc{display:block}
+  .m-card.expanded .chev{transform:rotate(180deg)}
+  .m-actions{display:flex;gap:8px;margin-top:11px}
+  .m-actions .btn{flex:1;justify-content:center}
+  /* ------- mobile: ficha vira bottom sheet estilo iPhone ------- */
+  .is-mobile .main-grid{grid-template-columns:1fr}
+  .is-mobile .kpi-row{display:flex;overflow-x:auto}
+  .is-mobile .kpi{flex:0 0 auto;padding:8px 14px 6px}
+  .is-mobile .kpi b{font-size:15px}
+  .is-mobile .kpi span{display:none}
+  .is-mobile .kpi-main b{font-size:17px}
+  .is-mobile .aging{padding:7px 12px 8px}
+  .is-mobile .aging-labels{display:flex;overflow-x:auto;gap:14px;margin-top:7px}
+  .is-mobile .aging-lb{flex:0 0 auto}
+  .is-mobile .aging-lb span br{display:none}
+  .is-mobile .filters{padding:8px 10px}
+  .is-mobile .filters-row{gap:6px}
+  .is-mobile select.fsel{padding:7px 8px;font-size:12px}
+  .is-mobile .chip{padding:6px 10px;font-size:12px}
+  .is-mobile .ficha{position:absolute;left:10px;right:10px;bottom:10px;top:auto;z-index:40;max-height:82%;overflow-y:auto;border-radius:26px;transform:translateY(calc(100% + 24px));transition:transform .28s cubic-bezier(.32,.72,0,1)}
+  .is-mobile .ficha.open{transform:translateY(0)}
+  .is-mobile .ficha-handle{display:block;padding:10px 0 2px}
+  .is-mobile .ficha-handle i{display:block;width:44px;height:5px;border-radius:99px;background:#c3d2e3;margin:0 auto}
+  .is-mobile .ficha-close{display:grid}
+  .is-mobile .backdrop{display:none;position:absolute;inset:0;background:rgba(11,26,43,.45);z-index:30}
+  .is-mobile .backdrop.show{display:block}
+  .is-mobile .page-head h1{font-size:19px}
+  /* ------- movimento com propósito (150–250ms, ease-out) ------- */
+  :root{--ease:cubic-bezier(.22,1,.36,1)}
+  tbody tr.row, .kpi, .chip, .btn, .icon-btn, .faixa, .aging-lb, .hoje-card{transition:background-color .16s var(--ease),border-color .16s var(--ease),transform .12s var(--ease),box-shadow .18s var(--ease)}
+  .btn:active:not(:disabled),.chip:active,.icon-btn:active,.kpi:active{transform:translateY(1px)}
+  tbody tr.row{animation:rowIn .28s var(--ease) both}
+  tbody tr.row:nth-child(2){animation-delay:25ms}
+  tbody tr.row:nth-child(3){animation-delay:50ms}
+  tbody tr.row:nth-child(4){animation-delay:75ms}
+  tbody tr.row:nth-child(5){animation-delay:100ms}
+  tbody tr.row:nth-child(6){animation-delay:125ms}
+  tbody tr.row:nth-child(7){animation-delay:150ms}
+  @keyframes rowIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .accordion-row td{padding:0}
+  .accordion-in{overflow:hidden;animation:accIn .24s var(--ease)}
+  @keyframes accIn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+  .chev{transition:transform .2s var(--ease)}
+  .ficha.swap #fichaBody{animation:swapIn .2s var(--ease)}
+  @keyframes swapIn{from{opacity:.35;transform:translateY(3px)}to{opacity:1;transform:none}}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);opacity:0;pointer-events:none;z-index:90;background:#0f2338;color:#fff;border-radius:12px;padding:11px 16px;font-weight:700;font-size:13px;box-shadow:0 16px 40px rgba(15,35,56,.35);transition:opacity .22s var(--ease),transform .22s var(--ease);max-width:min(92vw,480px);text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast .sub{display:block;font-weight:500;color:#9db4cc;font-size:11.5px;margin-top:2px}
+  .pulse-dot{width:8px;height:8px;border-radius:50%;background:var(--rose);flex:none;animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .prio-cell{display:flex;align-items:center;gap:6px}
+  .aging-seg{transition:filter .15s var(--ease),box-shadow .15s var(--ease)}
+  .regua .cell{transition:transform .15s var(--ease)}
+  .regua .cell:hover{transform:translateY(-1px)}
+  /* ------- Modo Foco (overlay um-cliente-por-vez) ------- */
+  .foco{position:fixed;inset:0;z-index:80;background:rgba(11,26,43,.72);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;padding:18px}
+  .foco.open{display:flex}
+  .foco-card{background:var(--surface);border-radius:20px;max-width:620px;width:100%;max-height:calc(100dvh - 36px);overflow-y:auto;box-shadow:0 24px 70px rgba(0,0,0,.4);animation:focoIn .26s var(--ease)}
+  @keyframes focoIn{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+  .foco-head{display:flex;align-items:center;gap:10px;padding:14px 18px 10px;border-bottom:1px solid var(--border)}
+  .foco-head .prog{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .foco-bar{height:5px;background:#edf2f7;border-radius:99px;overflow:hidden;margin:0 18px}
+  .foco-bar i{display:block;height:100%;background:var(--emerald);border-radius:99px;transition:width .3s var(--ease)}
+  .foco-body{padding:16px 18px}
+  .foco-body h3{margin:0;font-size:19px}
+  .foco-meta{color:var(--muted);font-size:12.5px;margin-top:2px}
+  .foco-nums{display:flex;gap:18px;margin:14px 0;flex-wrap:wrap}
+  .foco-nums small{display:block;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+  .foco-nums b{font-size:19px}
+  .foco-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .foco-actions .btn{flex:1;justify-content:center;min-width:140px}
+  .celebrate{text-align:center;padding:44px 20px 38px}
+  .celebrate .balloon{font-size:44px;line-height:1;display:block;animation:bob 2.2s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  .celebrate h3{font-size:20px;margin:14px 0 6px}
+  .celebrate p{color:var(--muted);margin:0 auto;max-width:420px;font-size:13.5px}
+  .foco-done{animation:focoIn .26s var(--ease)}
+  .confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:20px}
+  .confetti i{position:absolute;top:-10px;width:8px;height:12px;border-radius:2px;opacity:.9;animation:fall 2.6s ease-in forwards}
+  @keyframes fall{to{transform:translateY(420px) rotate(540deg);opacity:0}}
+  @media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}tbody tr.row{animation:none !important}}
+  @media (max-width:1420px){
+    .col-contato{display:none}
+    .main-grid{grid-template-columns:minmax(0,1fr) 340px}
+    .mini-regua{max-width:215px}
+  }
+  /* ------- responsivo real da tabela (prioridade de colunas) ------- */
+  .col-contato,.col-atraso,.col-plano,.col-selecionar{min-width:0}
+  @media (max-width:1180px){
+    .col-contato{display:none}
+    .client b{max-width:160px}
+    .mini-regua{max-width:170px}
+    .mini-regua i{width:20px;height:18px;font-size:9px}
+    .main-grid{grid-template-columns:minmax(0,1fr) 340px}
+  }
+  @media (max-width:960px){
+    .col-atraso{display:none}
+    .main-grid{grid-template-columns:1fr}
+    .ficha{position:static;max-height:none}
+    .kpi-row{grid-template-columns:1fr 1fr}
+    .kpi:nth-child(3){border-left:0}
+    .kpi:nth-child(n+3){border-top:1px solid #edf2f7}
+    .aging-labels{grid-template-columns:repeat(3,1fr)}
+  }
+  @media (max-width:560px){
+    .col-plano{display:none}
+    .col-selecionar{display:none}
+    .page{padding:12px 12px 20px}
+    .filters-row{gap:6px}
+    .chip{padding:6px 10px;font-size:12px}
+  }
+</style>
+</head>
+<body>
+<div class="proto-bar">
+  <div class="proto-bar-in">
+    <div><strong>Protótipo para análise conjunta</strong> <span>— remake do Recebimentos 1 · dados fictícios · clique num cliente, expanda o acordeão, registre um contato</span></div>
+    <div class="view-toggle" role="group" aria-label="Alternar visualização">
+      <button id="btnDesktop" aria-pressed="true">Desktop</button>
+      <button id="btnMobile" aria-pressed="false">Mobile</button>
+    </div>
+  </div>
+</div>
+
+<div class="device" id="device">
+ <div class="phone-frame" id="phoneFrame">
+  <div class="page" id="page">
+    <header class="page-head">
+      <div>
+        <h1>Recebimentos</h1>
+        <p>Cobrança <b>P2–P12</b> · administradora de consórcio (VW) · quem tem parcela pendente, quanto, desde quando e quem já foi cobrado</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" type="button">Panorama</button>
+        <button class="btn btn-primary" type="button" id="btnFoco">Iniciar cobranças do dia</button>
+      </div>
+    </header>
+
+    <section class="kpis" aria-label="Resumo de hoje e inadimplência por idade">
+      <div class="kpi-row">
+        <button class="kpi kpi-main" type="button" data-hoje="vencidas" aria-pressed="true"><small>Em atraso · P2–P12</small><b id="kAtraso">—</b><span id="kAtrasoSub">—</span></button>
+        <button class="kpi" type="button" data-hoje="critico" data-risk="high" aria-pressed="false"><small>Crítico · 61d+</small><b id="kCritico">—</b><span>prioridade de ligação hoje</span></button>
+        <button class="kpi" type="button" data-hoje="vence7" aria-pressed="false"><small>Em dia, vence em 7d</small><b id="kVence7">—</b><span>prevenção antes do atraso</span></button>
+        <button class="kpi" type="button" data-hoje="semcontato" aria-pressed="false"><small>Sem contato hoje</small><b id="kSemContato">—</b><span>com vencida, ainda não cobrados</span></button>
+      </div>
+      <div class="aging">
+        <div class="aging-head"><span>Inadimplência por idade</span><span class="hint">clique para filtrar</span></div>
+        <div class="aging-bar" id="agingBar"></div>
+        <div class="aging-labels" id="agingLabels"></div>
+      </div>
+    </section>
+
+    <section class="filters" aria-label="Filtros de cobrança">
+      <div class="filters-row">
+        <label class="search"><span aria-hidden="true">⌕</span><input id="fBusca" type="search" placeholder="Buscar por cliente ou telefone…" aria-label="Buscar por cliente ou telefone"></label>
+        <select class="fsel" id="fPdv" aria-label="PDV"><option value="">PDV: todos</option><option>PDV Central</option><option>PDV Sul</option><option>PDV Norte</option></select>
+        <select class="fsel" id="fFunc" aria-label="Responsável"><option value="">Responsável: todos</option></select>
+        <select class="fsel" id="fDia" aria-label="Dia de vencimento"><option value="">Vencimento: 15 e 20</option><option value="15">Dia 15</option><option value="20">Dia 20</option></select>
+        <select class="fsel" id="fParcela" aria-label="Número da parcela"><option value="">Parcela: P2–P12</option></select>
+        <button class="chip" id="chipVencida" aria-pressed="true" type="button"><span class="sw">✓</span>Só quem tem vencida</button>
+        <button class="chip" id="chipDuas" aria-pressed="false" type="button">2+ em aberto</button>
+        <button class="chip" id="chipSemContato" aria-pressed="false" type="button">Sem contato hoje</button>
+        <button class="chip" id="chipVence7" aria-pressed="false" type="button">Vence em ≤ 7 dias</button>
+        <button class="btn btn-ghost btn-sm" id="btnLimpar" type="button" title="Limpar filtros" aria-label="Limpar filtros">Limpar</button>
+      </div>
+      <p class="filters-note">Regra da administradora: a cobrança olha <b>P2 até P12</b> (P1 fica fora). A fila agrupa <b>por cliente/plano</b> — não por parcela solta.</p>
+    </section>
+
+    <div class="main-grid">
+      <section class="panel desktop-only" aria-label="Clientes com parcela pendente P2 a P12">
+        <div class="panel-head"><h2>Clientes com pendência P2–P12</h2><span id="tableCount"></span></div>
+        <div class="table-scroll">
+        <table>
+          <thead><tr>
+            <th class="col-selecionar" style="width:34px"><span class="sr-only">Selecionar</span></th>
+            <th>Cliente</th><th class="col-plano">Plano P2–P12</th><th>Em aberto</th><th class="col-atraso">Maior atraso</th><th class="col-contato">Último contato</th><th><span class="sr-only">Ações</span></th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        </div>
+        <div class="empty" id="emptyState" hidden><b>Ninguém nesta faixa 🎉</b>Nenhum cliente com pendência P2–P12 bate com esses filtros.</div>
+      </section>
+
+      <section class="mobile-only" id="mobileList" aria-label="Clientes com parcela pendente"></section>
+
+      <aside class="ficha" id="ficha" aria-label="Ficha do cliente selecionado">
+        <div class="ficha-handle" aria-hidden="true"><i></i></div>
+        <div id="fichaBody"></div>
+      </aside>
+    </div>
+
+    <div class="backdrop" id="backdrop"></div>
+
+    <div class="foco" id="foco" role="dialog" aria-modal="true" aria-label="Modo Foco de cobrança">
+      <div class="foco-card" id="focoCard" style="position:relative"></div>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <div class="lote-bar" id="loteBar">
+      <strong id="loteCount"></strong>
+      <button class="btn btn-sm" type="button" id="loteWa">Cobrar selecionados no WhatsApp</button>
+      <button class="btn btn-sm" type="button" id="loteCsv">Exportar CSV</button>
+      <button class="btn btn-sm" type="button" id="loteClear">Limpar seleção</button>
+    </div>
+  </div>
+ </div>
+</div>
+
+<script>
+const BRL = v => v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const $ = s => document.querySelector(s);
+
+// Plano P2..P12: pagas até X, vencidas informadas, canceladas, resto a vencer
+function plano({valor=850, pagasAte=1, vencidas=[], canceladas=[], dia=15}={}){
+  const mapa = new Map(vencidas.map(v=>[v.n,v]));
+  const out=[];
+  for(let n=2;n<=12;n++){
+    if(canceladas.includes(n)) out.push({n,status:"cancelada",valor,venc:"—",dias:0});
+    else if(n<=pagasAte) out.push({n,status:"paga",valor,venc:"paga",dias:0});
+    else if(mapa.has(n)){ const v=mapa.get(n); out.push({n,status:"vencida",valor:v.valor??valor,venc:v.venc,dias:v.dias}); }
+    else out.push({n,status:"a_vencer",valor,venc:`${String(dia).padStart(2,"0")}/12`,dias:0});
+  }
+  return out;
+}
+function mkContato(canal,quando,resultado,pendente=false){return {canal,quando,resultado,pendente};}
+
+const CLIENTES = [
+  {id:1,nome:"Mariana Duarte Lopes",tel:"(11) 98765-4321",pdv:"PDV Central",func:"Carla Mendes",dia:15,plano:plano({valor:932.4,pagasAte:4,vencidas:[{n:5,venc:"20/11",dias:28},{n:6,venc:"20/12",dias:0}],dia:15}),nota:"Disse que paga a P5 até sexta. Pediu boleto atualizado por WhatsApp.",contatos:[mkContato("WhatsApp","hoje, 09:12","Mensagem de cobrança enviada (P5)"),mkContato("Ligação","ontem, 16:40","Sem atendimento — caixa postal",true)]},
+  {id:2,nome:"Roberto Almeida Prado",tel:"(11) 97654-2210",pdv:"PDV Sul",func:"Diego Santos",dia:20,plano:plano({valor:1240,pagasAte:2,vencidas:[{n:3,venc:"20/09",dias:86},{n:4,venc:"20/10",dias:56},{n:5,venc:"20/11",dias:26}],dia:20}),nota:"Promessa antiga de dia 10/11 não cumprida. Ligar hoje, sem WhatsApp genérico.",contatos:[mkContato("WhatsApp","segunda, 10:03","Cobrança enviada — sem resposta",true),mkContato("Ligação","10/11, 15:22","Prometeu pagar dia 12/11 — não pagou",true)]},
+  {id:3,nome:"Juliana Ferreira Costa",tel:"(11) 96543-8871",pdv:"PDV Norte",func:"Carla Mendes",dia:15,plano:plano({valor:618.9,pagasAte:6,vencidas:[{n:7,venc:"15/12",dias:3}],dia:15}),nota:"",contatos:[]},
+  {id:4,nome:"Fernando Ribeiro Souza",tel:"(11) 95432-7766",pdv:"PDV Central",func:"Bruno Lima",dia:20,plano:plano({valor:785,pagasAte:3,vencidas:[{n:4,venc:"20/10",dias:58},{n:5,venc:"20/11",dias:28}],canceladas:[9],dia:20}),nota:"Cliente quer saber se P9 foi cancelada — confirmar encerramento parcial.",contatos:[mkContato("E-mail","ontem, 11:48","Lembrete de vencimento enviado")]},
+  {id:5,nome:"Camila Torres Vieira",tel:"(11) 94321-6655",pdv:"PDV Sul",func:"Diego Santos",dia:15,plano:plano({valor:1105.75,pagasAte:1,vencidas:[{n:2,venc:"15/08",dias:122},{n:3,venc:"15/09",dias:92},{n:4,venc:"15/10",dias:62},{n:5,venc:"15/11",dias:32}],dia:15}),nota:"Última ligação: número chama e cai. Tentar contato alternativo do cadastro.",contatos:[mkContato("Ligação","08/12, 14:05","Não atendeu (3ª tentativa)",true)]},
+  {id:6,nome:"Patrícia Gomes Ramos",tel:"(11) 93210-5544",pdv:"PDV Norte",func:"Bruno Lima",dia:20,plano:plano({valor:540,pagasAte:7,vencidas:[],dia:20}),nota:"Em dia. Só aparece se o filtro 'só vencida' estiver desligado.",contatos:[mkContato("WhatsApp","28/11, 09:30","Confirmação de pagamento da P7")]},
+  {id:7,nome:"André Luiz Martins",tel:"(11) 92109-4433",pdv:"PDV Central",func:"Carla Mendes",dia:20,plano:plano({valor:990,pagasAte:5,vencidas:[{n:6,venc:"20/12",dias:0}],dia:20}),nota:"Vence esta semana — lembrete preventivo, tom leve.",contatos:[]},
+  {id:8,nome:"Beatriz Cardoso Lima",tel:"(11) 91098-3322",pdv:"PDV Sul",func:"Diego Santos",dia:15,plano:plano({valor:875.5,pagasAte:2,vencidas:[{n:3,venc:"15/11",dias:33},{n:4,venc:"15/12",dias:3}],dia:15}),nota:"Pediu segunda via do boleto da P3.",contatos:[mkContato("WhatsApp","hoje, 08:17","Cliente pediu 2ª via — enviado",true)]},
+].map(c=>({...c,
+  vencidas:c.plano.filter(p=>p.status==="vencida"),
+  maiorAtraso:Math.max(0,...c.plano.map(p=>p.dias)),
+  emAberto:c.plano.filter(p=>p.status==="vencida"||p.status==="a_vencer").reduce((s,p)=>s+p.valor,0),
+  valorVencido:c.plano.filter(p=>p.status==="vencida").reduce((s,p)=>s+p.valor,0),
+  proxima:c.plano.find(p=>p.status==="a_vencer"),
+  semContatoHoje:!c.contatos.some(x=>x.quando.startsWith("hoje")),
+  ultimoContato:c.contatos[0]||null,
+}));
+
+function faixaDe(d){ if(d<=0)return"emdia"; if(d<=7)return"f7"; if(d<=30)return"f30"; if(d<=60)return"f60"; if(d<=90)return"f90"; return"f90p"; }
+const FAIXAS=[
+  {id:"f7",rotulo:"Até 7 dias",cor:"#f59e0b",de:1,ate:7,dica:"esquecimento — 1 contato resolve"},
+  {id:"f30",rotulo:"8 a 30 dias",cor:"#f97316",de:8,ate:30,dica:"ação ativa"},
+  {id:"f60",rotulo:"31 a 60 dias",cor:"#e11d48",de:31,ate:60,dica:"negociar ou insistir"},
+  {id:"f90",rotulo:"61 a 90 dias",cor:"#9f1239",de:61,ate:90,dica:"cobrança formal"},
+  {id:"f90p",rotulo:"90+ dias",cor:"#881337",de:91,ate:9999,dica:"provável perda — negociar saldo"},
+];
+const iniciais = n => n.split(" ").map(p=>p[0]).slice(0,2).join("").toUpperCase();
+const waLink = c => "https://wa.me/55"+c.tel.replace(/\D/g,"");
+const statusRotulo = {paga:"Paga",vencida:"Vencida",a_vencer:"A vencer",cancelada:"Cancelada"};
+
+const state = {selectedId:CLIENTES[0].id, expanded:new Set(), lote:new Set(), faixa:"todas",
+  busca:"", pdv:"", func:"", dia:"", parcela:"", soVencida:true, duas:false, semContato:false, vence7:false};
+
+function filtrar(){
+  return CLIENTES.filter(c=>{
+    if(state.soVencida && c.vencidas.length===0) return false;
+    if(state.duas && c.vencidas.length<2) return false;
+    if(state.semContato && !c.semContatoHoje) return false;
+    if(state.vence7 && !(c.proxima && c.vencidas.length===0 || c.maiorAtraso<=7 && c.proxima)) return false;
+    if(state.pdv && c.pdv!==state.pdv) return false;
+    if(state.func && c.func!==state.func) return false;
+    if(state.dia && c.dia!==Number(state.dia)) return false;
+    if(state.parcela && !c.plano.some(p=>p.n===Number(state.parcela)&&(p.status==="vencida"||p.status==="a_vencer"))) return false;
+    if(state.faixa!=="todas"){ const f=FAIXAS.find(x=>x.id===state.faixa); if(!(c.maiorAtraso>=f.de&&c.maiorAtraso<=f.ate)) return false; }
+    if(state.busca){ const b=state.busca.toLowerCase(); if(!(c.nome.toLowerCase().includes(b)||c.tel.includes(b))) return false; }
+    return true;
+  }).sort((a,b)=> (b.valorVencido-a.valorVencido) || (b.maiorAtraso-a.maiorAtraso));
+}
+
+function miniRegua(c,clickable=false){
+  return `<span class="mini-regua" title="P2–P12">${c.plano.map(p=>`<i class="st-${p.status}" title="P${p.n} · ${statusRotulo[p.status]} · ${BRL(p.valor)}">${p.n}</i>`).join("")}</span>`;
+}
+function atrasoBadge(c){
+  if(c.vencidas.length===0) return `<span class="badge b-emerald">Em dia</span>`;
+  if(c.maiorAtraso>60) return `<span class="badge b-rose">${c.maiorAtraso}d em atraso</span>`;
+  if(c.maiorAtraso>7) return `<span class="badge b-rose">${c.maiorAtraso}d em atraso</span>`;
+  return `<span class="badge b-amber">${c.maiorAtraso}d em atraso</span>`;
+}
+const waIcon = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5Z"/></svg>`;
+const chevIcon = `<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
+
+function acordeao(c){
+  const pagas=c.plano.filter(p=>p.status==="paga").length;
+  return `<div class="accordion-row"><td colspan="7"><div class="accordion-in">
+    <div class="acc-grid">
+      <div class="acc-stat"><small>Vencido (P2–P12)</small><b>${BRL(c.valorVencido)}</b></div>
+      <div class="acc-stat"><small>A vencer no plano</small><b>${BRL(c.emAberto-c.valorVencido)}</b></div>
+      <div class="acc-stat"><small>Próxima parcela</small><b>${c.proxima?`P${c.proxima.n} · ${c.proxima.venc}`:"—"}</b></div>
+      <div class="acc-stat"><small>Progresso do plano</small><b>${pagas}/11 pagas</b></div>
+    </div>
+    <div class="acc-note"><b>Nota de cobrança:</b> ${c.nota?c.nota:"<span style='color:var(--muted)'>Nenhuma nota ainda.</span>"} ${c.ultimoContato?`<br><b>Último contato:</b> ${c.ultimoContato.canal} · ${c.ultimoContato.quando} — ${c.ultimoContato.resultado}`:""}</div>
+  </div></td></div>`;
+}
+
+let toastTimer=null;
+function toast(titulo,sub,ms=2600){
+  const el=$("#toast"); if(!el)return;
+  el.innerHTML=`${titulo}${sub?`<span class="sub">${sub}</span>`:""}`;
+  el.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove("show"),ms);
+}
+function animarNumero(el,valor,formatar){
+  if(!el)return;
+  const de=parseFloat(el.dataset.v||"0"); const t=performance.now(),d=500;
+  el.dataset.v=valor;
+  function tick(now){ const p=Math.min(1,(now-t)/d); const e=1-Math.pow(1-p,3); el.textContent=formatar(de+(valor-de)*e); if(p<1&&document.contains(el))requestAnimationFrame(tick); }
+  requestAnimationFrame(tick);
+}
+function renderTabela(){
+  const lista=filtrar();
+  $("#tableCount").textContent=`${lista.length} cliente(s) · ordenado por valor vencido × atraso`;
+  $("#emptyState").hidden=lista.length>0;
+  if(lista.length===0 && !state.busca && state.faixa==="todas" && !state.duas && !state.semContato && !state.vence7){
+    $("#emptyState").innerHTML=`<span style="font-size:40px;display:block;line-height:1">🎉</span><b style="font-size:17px;margin-top:8px">Fila zerada — ninguém devendo P2–P12!</b>Todos os pagamentos em dia. Hora de respirar (ou atacar a prevenção 🙂).`;
+  } else {
+    $("#emptyState").innerHTML=`<b>Ninguém nesta faixa 🎉</b>Nenhum cliente com pendência P2–P12 bate com esses filtros.`;
+  }
+  $("#tbody").innerHTML=lista.map(c=>{
+    const exp=state.expanded.has(c.id);
+    return `<tr class="row ${c.id===state.selectedId?"selected":""} ${exp?"expanded":""}" data-id="${c.id}" tabindex="0" aria-selected="${c.id===state.selectedId}">
+      <td class="col-selecionar"><input type="checkbox" data-lote="${c.id}" ${state.lote.has(c.id)?"checked":""} aria-label="Selecionar ${c.nome} para ação em lote"></td>
+      <td><div class="client"><span class="avatar">${iniciais(c.nome)}</span><span><b>${c.nome}</b><small>${c.tel} · ${c.pdv} · ${c.func}</small></span></div></td>
+      <td class="col-plano">${miniRegua(c)}<small style="color:var(--muted)">${c.vencidas.length} vencida(s) de 11</small></td>
+      <td><span class="valor">${BRL(c.valorVencido||c.emAberto)}<small>${c.vencidas.length?`${c.vencidas.length} parcela(s) vencida(s)`:"nada vencido"}</small></span></td>
+      <td class="col-atraso"><span class="prio-cell">${c.maiorAtraso>60?`<span class="pulse-dot" aria-hidden="true"></span>`:""}<span class="atraso">${c.maiorAtraso?`${c.maiorAtraso} dias`:"—"}<small>${c.proxima?`próx. P${c.proxima.n} em ${c.proxima.venc}`:""}</small></span></span></td>
+      <td class="col-contato">${c.ultimoContato?`<span class="badge ${c.semContatoHoje?"b-gray":"b-emerald"}">${c.ultimoContato.canal} · ${c.ultimoContato.quando}</span>`:`<span class="badge b-amber">sem contato</span>`}</td>
+      <td><div style="display:flex;gap:6px;justify-content:flex-end">
+        <button class="icon-btn wa" type="button" data-wa="${c.id}" aria-label="Cobrar ${c.nome} no WhatsApp" title="Cobrar no WhatsApp">${waIcon}</button>
+        <button class="icon-btn" type="button" data-acc="${c.id}" aria-label="Resumo de ${c.nome}" aria-expanded="${exp}">${chevIcon}</button>
+      </div></td></tr>${exp?acordeao(c):""}`;
+  }).join("");
+}
+
+function renderMobile(){
+  const lista=filtrar();
+  $("#mobileList").innerHTML = lista.length? lista.map(c=>{
+    const exp=state.expanded.has(c.id);
+    return `<button class="m-card ${exp?"expanded":""}" type="button" data-id="${c.id}">
+      <span class="m-top"><span class="avatar">${iniciais(c.nome)}</span>
+        <span style="flex:1;min-width:0"><h3>${c.nome}</h3><span class="m-sub">${c.tel} · ${c.pdv}</span></span>${chevIcon}</span>
+      <span class="m-mid"><span><span class="valor">${BRL(c.valorVencido||c.emAberto)}</span><small style="display:block;color:var(--muted)">${c.vencidas.length} vencida(s) P2–P12 · ${c.maiorAtraso?c.maiorAtraso+"d de atraso":"em dia"}</small></span>${atrasoBadge(c)}</span>
+      <span style="display:block;margin-top:9px">${miniRegua(c)}</span>
+      <span class="m-acc"><span class="acc-grid" style="grid-template-columns:1fr 1fr">
+        <span class="acc-stat"><small>Vencido</small><b>${BRL(c.valorVencido)}</b></span>
+        <span class="acc-stat"><small>Próxima</small><b>${c.proxima?`P${c.proxima.n} · ${c.proxima.venc}`:"—"}</b></span></span>
+        <span class="acc-note" style="display:block"><b>Nota:</b> ${c.nota||"—"}</span></span>
+      <span class="m-actions"><span class="btn btn-wa btn-sm" data-wa="${c.id}" role="button" tabindex="0">WhatsApp</span><span class="btn btn-sm" data-open="${c.id}" role="button" tabindex="0">Ver ficha</span></span>
+    </button>`;
+  }).join("") : `<div class="empty panel"><b>Ninguém nesta faixa 🎉</b>Nenhum cliente bate com esses filtros.</div>`;
+}
+
+function renderFicha(){
+  const c=CLIENTES.find(x=>x.id===state.selectedId)||CLIENTES[0];
+  const pendentes=c.plano.filter(p=>p.status==="vencida");
+  $("#fichaBody").innerHTML=`
+    <div class="ficha-head">
+      <div class="top"><span class="avatar" style="width:42px;height:42px;font-size:14px">${iniciais(c.nome)}</span>
+        <div style="min-width:0"><h3>${c.nome}</h3><div class="sub">${c.tel} · ${c.pdv} · ${c.func}<br>Consórcio VW · plano de ${c.plano.length+1} parcelas (P1 fora da cobrança)</div></div>
+        <button class="icon-btn ficha-close" id="fichaClose" aria-label="Fechar ficha">✕</button></div>
+      <div class="ficha-risk">
+        <div class="big"><small>Valor vencido P2–P12</small><b>${BRL(c.valorVencido)}</b></div>
+        <div class="side">Maior atraso<br><b>${c.maiorAtraso?c.maiorAtraso+" dias":"em dia"}</b><br><span style="color:var(--muted)">${c.vencidas.length} parcela(s) vencida(s)</span></div>
+      </div>
+      <div class="ficha-actions">
+        <a class="btn btn-wa btn-sm" href="${waLink(c)}" target="_blank" rel="noopener" style="text-decoration:none">${waIcon} Cobrar no WhatsApp</a>
+        <button class="btn btn-sm" type="button" id="btnCopyTel">Copiar telefone</button>
+        ${pendentes.length?`<button class="btn btn-primary btn-sm" type="button" id="btnPagarMaisAntiga">Registrar pagamento da mais antiga</button>`:""}
+      </div>
+    </div>
+    <div class="ficha-sec"><h4>Régua do plano · P2–P12</h4>
+      <div class="regua">${c.plano.map(p=>`<div class="cell st-${p.status}" title="P${p.n} · ${statusRotulo[p.status]} · ${BRL(p.valor)}${p.status==="vencida"?" · "+p.dias+"d de atraso":""}"><b>P${p.n}</b><span>${p.status==="paga"?"✓ paga":p.status==="vencida"?p.dias+"d":p.status==="cancelada"?"—":"a vencer"}</span></div>`).join("")}</div>
+      <div class="legenda"><span><i class="st-paga"></i>Paga</span><span><i class="st-vencida"></i>Vencida</span><span><i class="st-a_vencer"></i>A vencer</span><span><i class="st-cancelada"></i>Cancelada</span></div>
+    </div>
+    <div class="ficha-sec"><h4>Parcelas vencidas para cobrar</h4>
+      ${pendentes.length?pendentes.map(p=>`<div class="pend"><span class="pnum">P${p.n}</span><span class="pinfo"><b>${BRL(p.valor)} · venceu ${p.venc}</b><small>${p.dias} dias de atraso · dia ${c.dia} do contrato</small></span><button class="btn btn-sm" type="button" data-pagar="${p.n}">Pagar</button></div>`).join(""):`<p style="margin:0;color:var(--muted);font-size:13px">Nada vencido neste plano. ✓</p>`}
+    </div>
+    <div class="ficha-sec"><h4>Nota de cobrança</h4>
+      <textarea class="nota-box" id="notaBox" aria-label="Nota de cobrança">${c.nota||""}</textarea>
+      <div class="quick-save"><button class="btn btn-sm" type="button" id="btnSaveNota">Salvar nota</button><span id="notaMsg" style="font-size:12px;color:var(--emerald-strong);font-weight:700"></span></div>
+    </div>
+    <div class="ficha-sec"><h4>Histórico de contatos</h4>
+      <ul class="timeline" id="timeline">${c.contatos.length?c.contatos.map(t=>`<li><span class="tdot ${t.pendente?"pendc":""}"></span><span><b>${t.canal}</b> — ${t.resultado}<small>${t.quando}</small></span></li>`).join(""):`<li style="color:var(--muted)">Nenhum contato registrado ainda.</li>`}</ul>
+      <div class="quick-save" role="group" aria-label="Registrar contato">
+        <button class="btn btn-sm" type="button" data-tent="Ligação">Liguei</button>
+        <button class="btn btn-sm" type="button" data-tent="WhatsApp">Chamei no WhatsApp</button>
+        <button class="btn btn-sm" type="button" data-tent="Promessa">Promessa de pagamento</button>
+        <button class="btn btn-sm" type="button" data-tent="Sem resposta">Sem resposta</button>
+      </div>
+    </div>`;
+  $("#btnCopyTel")?.addEventListener("click",()=>{navigator.clipboard?.writeText(c.tel);$("#btnCopyTel").textContent="Copiado ✓";setTimeout(()=>$("#btnCopyTel").textContent="Copiar telefone",1400);toast("Telefone copiado ✓",c.tel);});
+  $("#btnSaveNota")?.addEventListener("click",()=>{c.nota=$("#notaBox").value;$("#notaMsg").textContent="Nota salva ✓";renderTabela();renderMobile();toast("Nota de cobrança salva ✓",c.nome);});
+  $("#btnPagarMaisAntiga")?.addEventListener("click",()=>pagarParcela(c,pendentes[0].n));
+  document.querySelectorAll("[data-pagar]").forEach(b=>b.addEventListener("click",()=>pagarParcela(c,Number(b.dataset.pagar))));
+  document.querySelectorAll("[data-tent]").forEach(b=>b.addEventListener("click",()=>{
+    const canal=b.dataset.tent;
+    const res={ "Ligação":"Ligação registrada", "WhatsApp":"Mensagem de cobrança enviada", "Promessa":"Prometeu pagar — acompanhar", "Sem resposta":"Tentativa registrada, sem retorno" }[canal];
+    c.contatos.unshift(mkContato(canal,"hoje, agora",res,canal==="Sem resposta"||canal==="Promessa"));
+    c.semContatoHoje=false; c.ultimoContato=c.contatos[0];
+    renderFicha(); renderTabela(); renderMobile(); renderResumo(); abrirSheetMobile();
+    toast("Contato registrado ✓",`${canal} · ${c.nome}`);
+  }));
+  $("#fichaClose")?.addEventListener("click",fecharSheetMobile);
+}
+function recalcular(c){
+  c.vencidas=c.plano.filter(p=>p.status==="vencida");
+  c.maiorAtraso=Math.max(0,...c.plano.map(p=>p.dias));
+  c.valorVencido=c.vencidas.reduce((s,p)=>s+p.valor,0);
+  c.emAberto=c.plano.filter(p=>p.status==="vencida"||p.status==="a_vencer").reduce((s,p)=>s+p.valor,0);
+  c.proxima=c.plano.find(p=>p.status==="a_vencer");
+}
+function pagarParcela(c,n){
+  const p=c.plano.find(x=>x.n===n); if(!p)return;
+  p.status="paga"; p.dias=0; p.venc="paga"; recalcular(c);
+  renderFicha(); renderTabela(); renderMobile(); renderResumo(); abrirSheetMobile();
+  toast(`Pagamento da P${n} registrado ✓`,`${c.nome} · ${BRL(p.valor)}`);
+}
+function plural(n,palavra){ return `${n} ${palavra}${n===1?"":"s"}`; }
+function renderResumo(){
+  const comVencida=CLIENTES.filter(c=>c.vencidas.length);
+  const totalVencido=comVencida.reduce((s,c)=>s+c.valorVencido,0);
+  animarNumero($("#kAtraso"),totalVencido,BRL);
+  const totParcelas=comVencida.reduce((s,c)=>s+c.vencidas.length,0);
+  $("#kAtrasoSub").textContent=`${plural(comVencida.length,"cliente")} · ${totParcelas} ${totParcelas===1?"parcela vencida":"parcelas vencidas"}`;
+  const crit=CLIENTES.filter(c=>c.maiorAtraso>60);
+  $("#kCritico").textContent=plural(crit.length,"cliente");
+  $("#kVence7").textContent=plural(CLIENTES.filter(c=>c.proxima&&c.vencidas.length===0).length,"cliente");
+  $("#kSemContato").textContent=plural(CLIENTES.filter(c=>c.semContatoHoje&&c.vencidas.length).length,"cliente");
+  // aging proporcional ao R$ vencido (1 cliente = faixa do seu maior atraso → sem dupla contagem)
+  const dados=FAIXAS.map(f=>{
+    const cs=CLIENTES.filter(c=>c.maiorAtraso>=f.de&&c.maiorAtraso<=f.ate);
+    return {...f, clientes:cs.length, parcelas:cs.reduce((s,c)=>s+c.vencidas.length,0), valor:cs.reduce((s,c)=>s+c.valorVencido,0)};
+  });
+  const totalDados=dados.reduce((s,f)=>s+f.valor,0)||1;
+  $("#agingBar").innerHTML=dados.map(f=>`<button class="aging-seg" type="button" data-faixa="${f.id}" aria-pressed="${state.faixa===f.id}" title="${f.rotulo}: ${BRL(f.valor)} · ${plural(f.clientes,"cliente")}" aria-label="Filtrar ${f.rotulo}" style="flex:${Math.max(f.valor/totalDados,0.012)*100} 1 0;background:${f.valor?f.cor:"#dbe4ee"}"></button>`).join("");
+  $("#agingLabels").innerHTML=dados.map(f=>`<button class="aging-lb" type="button" data-faixa="${f.id}" aria-pressed="${state.faixa===f.id}" title="${f.rotulo}: ${plural(f.clientes,"cliente")} · ${plural(f.parcelas,"parcela")} · ${BRL(f.valor)} — ${f.dica}"><b><span class="dot" style="background:${f.cor}"></span>${f.rotulo}</b><span>${f.clientes}c · ${f.parcelas}p · ${BRL(f.valor)}</span></button>`).join("");
+  document.querySelectorAll("[data-faixa]").forEach(b=>b.addEventListener("click",()=>{
+    const id=b.dataset.faixa;
+    state.faixa = state.faixa===id ? "todas" : id;
+    document.querySelectorAll("[data-hoje]").forEach(k=>k.setAttribute("aria-pressed",String(k.dataset.hoje==="vencidas"&&state.faixa==="todas")));
+    renderResumo(); renderTabela(); renderMobile();
+  }));
+}
+function renderLote(){
+  const n=state.lote.size;
+  $("#loteBar").classList.toggle("show",n>0);
+  $("#loteCount").textContent=`${n} cliente(s) selecionado(s)`;
+}
+function selecionar(c,abrirSheet=false){
+  const trocou=state.selectedId!==c.id;
+  state.selectedId=c.id; renderTabela(); renderMobile(); renderFicha();
+  if(trocou){ $("#ficha").classList.add("swap"); setTimeout(()=>$("#ficha").classList.remove("swap"),220); }
+  if(abrirSheet) abrirSheetMobile();
+}
+function abrirSheetMobile(){ if($("#device").classList.contains("is-mobile")){ $("#ficha").classList.add("open"); $("#backdrop").classList.add("show"); } }
+function fecharSheetMobile(){ $("#ficha").classList.remove("open"); $("#backdrop").classList.remove("show"); }
+$("#backdrop").addEventListener("click",fecharSheetMobile);
+
+document.addEventListener("click",e=>{
+  const wa=e.target.closest("[data-wa]"); if(wa){e.stopPropagation();const c=CLIENTES.find(x=>x.id===Number(wa.dataset.wa));if(wa.tagName!=="A"){window.open(waLink(c),"_blank","noopener");}c.contatos.unshift(mkContato("WhatsApp","hoje, agora","Mensagem de cobrança enviada",false));c.semContatoHoje=false;c.ultimoContato=c.contatos[0];renderFicha();renderTabela();renderMobile();renderResumo();toast("Cobrança enviada no WhatsApp ✓",c.nome);return;}
+  const acc=e.target.closest("[data-acc]"); if(acc){e.stopPropagation();const id=Number(acc.dataset.acc);state.expanded.has(id)?state.expanded.delete(id):state.expanded.add(id);renderTabela();renderMobile();return;}
+  const lote=e.target.closest("[data-lote]"); if(lote){e.stopPropagation();const id=Number(lote.dataset.lote);state.lote.has(id)?state.lote.delete(id):state.lote.add(id);renderLote();return;}
+  const row=e.target.closest("[data-id]"); if(row){const c=CLIENTES.find(x=>x.id===Number(row.dataset.id));selecionar(c,$("#device").classList.contains("is-mobile"));return;}
+  const open=e.target.closest("[data-open]"); if(open){e.stopPropagation();const c=CLIENTES.find(x=>x.id===Number(open.dataset.open));selecionar(c,true);return;}
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Enter"){const row=e.target.closest?.("[data-id]");if(row){const c=CLIENTES.find(x=>x.id===Number(row.dataset.id));selecionar(c,$("#device").classList.contains("is-mobile"));}}
+  if(e.key==="Escape")fecharSheetMobile();
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+    const lista=filtrar(); const i=lista.findIndex(c=>c.id===state.selectedId);
+    const next=lista[e.key==="ArrowDown"?Math.min(lista.length-1,i+1):Math.max(0,i-1)];
+    if(next && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||"")){ e.preventDefault(); selecionar(next,false); document.querySelector(`tr[data-id="${next.id}"]`)?.scrollIntoView({block:"nearest",behavior:"smooth"}); }
+  }
+  if(e.key==="/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||"")){ e.preventDefault(); $("#fBusca")?.focus(); }
+});
+// filtros
+const bind=(sel,key,parse=v=>v)=>{ const el=$(sel); el.addEventListener("input",()=>{state[key]=parse(el.value);renderTabela();renderMobile();}); };
+bind("#fBusca","busca"); bind("#fPdv","pdv"); bind("#fFunc","func");
+$("#fDia").addEventListener("change",e=>{state.dia=e.target.value;renderTabela();renderMobile();});
+$("#fParcela").addEventListener("change",e=>{state.parcela=e.target.value;renderTabela();renderMobile();});
+const chip=(id,key)=>{ $(id).addEventListener("click",()=>{state[key]=!state[key];$(id).setAttribute("aria-pressed",state[key]);renderTabela();renderMobile();}); };
+chip("#chipVencida","soVencida"); chip("#chipDuas","duas"); chip("#chipSemContato","semContato"); chip("#chipVence7","vence7");
+$("#btnLimpar").addEventListener("click",()=>{
+  Object.assign(state,{faixa:"todas",busca:"",pdv:"",func:"",dia:"",parcela:"",soVencida:true,duas:false,semContato:false,vence7:false});
+  $("#fBusca").value="";$("#fPdv").value="";$("#fFunc").value="";$("#fDia").value="";$("#fParcela").value="";
+  $("#chipVencida").setAttribute("aria-pressed","true");
+  ["#chipDuas","#chipSemContato","#chipVence7"].forEach(s=>$(s).setAttribute("aria-pressed","false"));
+  renderResumo();renderTabela();renderMobile();
+});
+document.querySelectorAll("[data-hoje]").forEach(b=>b.addEventListener("click",()=>{
+  const k=b.dataset.hoje;
+  document.querySelectorAll("[data-hoje]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
+  if(k==="critico"){state.faixa="f90";state.soVencida=true;$("#chipVencida").setAttribute("aria-pressed","true");}
+  if(k==="semcontato"){state.semContato=!state.semContato;$("#chipSemContato").setAttribute("aria-pressed",String(state.semContato));b.setAttribute("aria-pressed",String(state.semContato));}
+  if(k==="vence7"){state.vence7=!state.vence7;$("#chipVence7").setAttribute("aria-pressed",String(state.vence7));b.setAttribute("aria-pressed",String(state.vence7));}
+  if(k==="vencidas"){state.faixa="todas";state.soVencida=true;$("#chipVencida").setAttribute("aria-pressed","true");}
+  renderResumo();renderTabela();renderMobile();
+}));
+/* ---------- Modo Foco: um cliente por vez, fila encadeada ---------- */
+let focoFila=[], focoIdx=0, focoFeitos=0, focoUltimoFoco=null;
+function abrirFoco(){
+  focoFila=filtrar().filter(c=>c.vencidas.length);
+  if(!focoFila.length){ toast("Nada para cobrar 🎉","Nenhum cliente com vencida nos filtros atuais"); return; }
+  focoIdx=0; focoFeitos=0; focoUltimoFoco=document.activeElement;
+  $("#foco").classList.add("open"); renderFoco();
+}
+function fecharFoco(){ $("#foco").classList.remove("open"); renderResumo(); renderTabela(); renderMobile(); if(focoUltimoFoco) focoUltimoFoco.focus?.(); }
+function renderFoco(){
+  const card=$("#focoCard"); const total=focoFila.length;
+  if(focoIdx>=total){
+    card.innerHTML=`<div class="confetti" aria-hidden="true">${Array.from({length:26},(_,i)=>`<i style="left:${(i*37)%96}%;background:${["#047857","#f59e0b","#e11d48","#1d4ed8"][i%4]};animation-delay:${(i%9)*0.12}s"></i>`).join("")}</div>
+      <div class="celebrate foco-done"><span class="balloon">🎉</span><h3>Fila zerada — parabéns!</h3>
+      <p>Você cobrou ${focoFeitos} cliente(s) nesta sessão de foco. Os KPIs já refletem os pagamentos registrados.</p>
+      <div style="margin-top:16px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-primary" type="button" id="focoConcluir">Voltar para a fila</button></div></div>`;
+    $("#focoConcluir").addEventListener("click",fecharFoco); $("#focoConcluir").focus();
+    return;
+  }
+  const c=focoFila[focoIdx]; const pct=total?Math.round((focoIdx/total)*100):0;
+  const maisAntiga=c.vencidas[0];
+  card.innerHTML=`
+    <div class="foco-head"><span class="avatar">${iniciais(c.nome)}</span>
+      <div style="flex:1;min-width:0"><div class="prog">Modo Foco · ${focoIdx+1} de ${total} · ${focoFeitos} feito(s)</div></div>
+      <button class="icon-btn" type="button" id="focoFechar" aria-label="Sair do Modo Foco">✕</button></div>
+    <div class="foco-bar"><i style="width:${pct}%"></i></div>
+    <div class="foco-body">
+      <h3>${c.nome}</h3><div class="foco-meta">${c.tel} · ${c.pdv} · ${c.func} · dia ${c.dia}</div>
+      <div class="foco-nums">
+        <div><small>Vencido P2–P12</small><b style="color:var(--rose-strong)">${BRL(c.valorVencido)}</b></div>
+        <div><small>Maior atraso</small><b>${c.maiorAtraso} dias</b></div>
+        <div><small>Parcelas vencidas</small><b>${c.vencidas.length}</b></div>
+        <div><small>Progresso</small><b>${pct}%</b></div>
+      </div>
+      <div class="acc-note"><b>Nota:</b> ${c.nota||"—"}${c.ultimoContato?`<br><b>Último contato:</b> ${c.ultimoContato.canal} · ${c.ultimoContato.quando} — ${c.ultimoContato.resultado}`:""}</div>
+      <div class="foco-actions">
+        <a class="btn btn-wa" href="${waLink(c)}" target="_blank" rel="noopener" style="text-decoration:none" id="focoWa">${waIcon} Cobrar no WhatsApp</a>
+        <button class="btn btn-primary" type="button" id="focoPagar" ${maisAntiga?"":"disabled"}>Pagar a mais antiga (P${maisAntiga?maisAntiga.n:"—"})</button>
+        <button class="btn" type="button" id="focoDepois">Depois →</button>
+      </div>
+    </div>`;
+  $("#focoFechar").addEventListener("click",fecharFoco);
+  $("#focoWa").addEventListener("click",()=>{ c.contatos.unshift(mkContato("WhatsApp","hoje, agora","Mensagem de cobrança enviada (Modo Foco)",false)); c.semContatoHoje=false; c.ultimoContato=c.contatos[0]; toast("Cobrança enviada ✓",c.nome); });
+  $("#focoPagar")?.addEventListener("click",()=>{ if(maisAntiga){ pagarParcela(c,maisAntiga.n); focoFeitos++; focoIdx++; renderFoco(); } });
+  $("#focoDepois").addEventListener("click",()=>{ focoIdx++; renderFoco(); });
+  $("#focoWa")?.focus();
+}
+$("#btnFoco").addEventListener("click",abrirFoco);
+$("#foco").addEventListener("click",e=>{ if(e.target.id==="foco") fecharFoco(); });
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape" && $("#foco").classList.contains("open")) fecharFoco();
+  if($("#foco").classList.contains("open") && e.key==="Tab"){ /* foco preso no diálogo */ const f=[...$("#focoCard").querySelectorAll("button,a,[tabindex]")].filter(el=>!el.disabled); if(!f.length)return; const first=f[0],last=f[f.length-1]; if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();} else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();} }
+});
+$("#loteClear").addEventListener("click",()=>{state.lote.clear();renderTabela();renderLote();});
+$("#loteWa").addEventListener("click",()=>{const n=state.lote.size;$("#loteCount").textContent=`Cobrança enviada p/ ${n} cliente(s) ✓`;toast(`Cobrança em lote enviada ✓`,`${n} cliente(s) selecionado(s)`);});
+$("#loteCsv").addEventListener("click",()=>{
+  const rows=[["cliente","telefone","vencido","maior_atraso_dias"],...CLIENTES.filter(c=>state.lote.has(c.id)).map(c=>[c.nome,c.tel,c.valorVencido,c.maiorAtraso])];
+  const blob=new Blob([rows.map(r=>r.join(";")).join("\n")],{type:"text/csv"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="cobranca-selecionados.csv";a.click();
+});
+// selects dinâmicos
+$("#fFunc").innerHTML=`<option value="">Responsável: todos</option>`+[...new Set(CLIENTES.map(c=>c.func))].sort().map(f=>`<option>${f}</option>`).join("");
+$("#fParcela").innerHTML=`<option value="">Parcela: P2–P12</option>`+Array.from({length:11},(_,i)=>`<option value="${i+2}">P${i+2}</option>`).join("");
+// toggle desktop/mobile
+const setView=mobile=>{
+  $("#device").classList.toggle("is-mobile",mobile);
+  $("#btnDesktop").setAttribute("aria-pressed",String(!mobile));
+  $("#btnMobile").setAttribute("aria-pressed",String(mobile));
+  if(!mobile)fecharSheetMobile();
+};
+$("#btnDesktop").addEventListener("click",()=>setView(false));
+$("#btnMobile").addEventListener("click",()=>setView(true));
+
+renderResumo(); renderTabela(); renderMobile(); renderFicha();
+</script>
+</body>
+</html>

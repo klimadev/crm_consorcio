@@ -44,7 +44,7 @@ const DIAS_NOVO_SEM_TOQUE = 2;
 
 // ── Engine ─────────────────────────────────────────────────────────────────
 
-export async function analisarLeads(idEmpresa: string): Promise<AnaliseResultado> {
+export async function analisarLeads(idEmpresa: string, escopo?: { idsLeads?: readonly string[] }): Promise<AnaliseResultado> {
   const empresa = await prisma.empresa.findUnique({
     where: { id: idEmpresa },
     select: { premium_liberado: true },
@@ -64,7 +64,12 @@ export async function analisarLeads(idEmpresa: string): Promise<AnaliseResultado
   const idsFinais = new Set(estagiosFinalizados.map((e) => e.id));
 
   const leads = await prisma.lead.findMany({
-    where: { id_empresa: idEmpresa },
+    where: {
+      id_empresa: idEmpresa,
+      // Quando o chamador já carregou um recorte (ex.: página do board), a
+      // análise cobre apenas esse recorte — sem segunda varredura da empresa.
+      ...(escopo?.idsLeads?.length ? { id: { in: [...escopo.idsLeads] } } : {}),
+    },
     include: {
       estagio: { select: { ordem: true, nome: true } },
       parcelas: {

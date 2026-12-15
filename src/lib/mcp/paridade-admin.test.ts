@@ -9,7 +9,7 @@ import { whereLeadsPorPerfil } from "@/lib/permissoes";
 import { IDENTIDADES_TESTE } from "@/test/fixtures/autorizacao";
 
 describe("paridade CONTA_EMPRESA e funcionário ADMINISTRADOR", () => {
-  it("tem a mesma decisão nas 54 capabilities e preserva titulares distintos", () => {
+  it("tem a mesma decisão nas 66 capabilities e preserva titulares distintos", () => {
     expect.hasAssertions();
 
     const empresa = IDENTIDADES_TESTE.CONTA_EMPRESA;

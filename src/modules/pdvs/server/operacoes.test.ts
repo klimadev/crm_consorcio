@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ContextoOperacao } from "@/lib/dominio";
 
 vi.mock("@/lib/prisma", () => ({ prisma: {
-  pdv: { findMany: vi.fn<any>(), findFirst: vi.fn<any>(), create: vi.fn<any>(), updateMany: vi.fn<any>(), deleteMany: vi.fn<any>() },
+  pdv: { count: vi.fn<any>(), findMany: vi.fn<any>(), findFirst: vi.fn<any>(), create: vi.fn<any>(), updateMany: vi.fn<any>(), deleteMany: vi.fn<any>() },
   funcionario: { count: vi.fn<any>() }, whatsappInstancia: { findFirst: vi.fn<any>() },
 } }));
 import { prisma } from "@/lib/prisma";
@@ -33,6 +33,15 @@ describe("operações de PDVs", () => {
         funcionarios: expect.objectContaining({ select: { id: true, nome: true, cargo: true, ativo: true } }),
       }),
     }));
+  });
+
+  it("com pagina/limite pagina no banco e devolve total/total_paginas", async () => {
+    vi.mocked(prisma.pdv.count).mockResolvedValue(12);
+    vi.mocked(prisma.pdv.findMany).mockResolvedValue([{ id: "pdv-11" }] as never);
+    const resultado = await pdvsOperacoes.listar.executar(contexto, { pagina: 2, limite: 10 });
+    expect(resultado).toMatchObject({ ok: true, dados: { pdvs: [{ id: "pdv-11" }], total: 12, pagina: 2, limite: 10, total_paginas: 2, tem_mais: false } });
+    expect(prisma.pdv.count).toHaveBeenCalledWith({ where: { id_empresa: "emp-1" } });
+    expect(prisma.pdv.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 10, take: 10 }));
   });
 
   it("COLABORADOR sem PDV recebe lista vazia", async () => {

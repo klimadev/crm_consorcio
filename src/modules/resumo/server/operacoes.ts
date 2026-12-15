@@ -4,12 +4,17 @@ import { sessaoDoContexto } from "@/lib/contexto-operacao";
 import { prisma } from "@/lib/prisma";
 import { whereLeadsPorPerfil } from "@/lib/permissoes";
 import { detectarPendenciasDinamicas } from "@/lib/pendencias-dinamicas";
+import { resolverPeriodoHumanizado } from "@/lib/mcp/periodo";
 import type {
   ResumoPeriodoFiltro, ResumoResposta, ResumoSerieMensal, ResumoSerieSemanal,
   ResumoRankingAtendente, ResumoParticipacaoAtendente, ResumoPendenciaItem,
 } from "@/lib/api/resumo";
 
-export const schemaResumoDashboard = z.object({ periodo: z.enum(["mensal", "semanal", "todo"]).optional().describe("Período dos indicadores; padrão mensal.") }).strict();
+export const schemaResumoDashboard = z.object({
+  periodo: z.union([z.enum(["mensal", "semanal", "todo"]), z.string().min(2).max(80)]).optional().describe("Período dos indicadores: mensal/semanal/todo ou expressao humanizada resolvida no servidor (ex.: ultimos 32 dias, este mes)."),
+  data_inicial: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}/).optional().describe("Início do período livre (YYYY-MM-DD); exige data_final."),
+  data_final: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}/).optional().describe("Fim do período livre (YYYY-MM-DD); exige data_inicial."),
+}).strict();
 
 function somarPercentual(atual: number, anterior: number) {
   if (anterior > 0) return Number((((atual - anterior) / anterior) * 100).toFixed(1));
@@ -48,8 +53,31 @@ export const resumoOperacoes = {
       const sessao = sessaoDoContexto(contexto);
       const whereLeads = await whereLeadsPorPerfil(sessao);
       const hoje = new Date();
-      const periodo = parsed.data.periodo ?? "mensal";
-      const faixaSelecionada = obterFaixaPorPeriodo(periodo, hoje);
+      const periodoBruto = parsed.data.periodo ?? "mensal";
+      const periodoEnum: ResumoPeriodoFiltro =
+        periodoBruto === "mensal" || periodoBruto === "semanal" || periodoBruto === "todo" ? periodoBruto : "mensal";
+      let faixaSelecionada = obterFaixaPorPeriodo(periodoEnum, hoje);
+      let tipoFaixa = periodoBruto as string;
+      const faixaHumanizada =
+        typeof periodoBruto === "string" && !["mensal", "semanal", "todo"].includes(periodoBruto)
+          ? resolverPeriodoHumanizado(periodoBruto, hoje)
+          : null;
+      if (typeof periodoBruto === "string" && !["mensal", "semanal", "todo"].includes(periodoBruto) && !faixaHumanizada) {
+        return { ok: false, erro: "Período inválido. Use mensal/semanal/todo ou ex.: ultimos 32 dias.", codigo: "VALIDACAO" };
+      }
+      if (faixaHumanizada) {
+        faixaSelecionada = { inicio: faixaHumanizada.inicio, fim: faixaHumanizada.fim };
+        tipoFaixa = "personalizado";
+      }
+      if (!faixaHumanizada && parsed.data.data_inicial && parsed.data.data_final) {
+        const inicioLivre = new Date(`${parsed.data.data_inicial.slice(0, 10)}T00:00:00`);
+        const fimLivre = new Date(`${parsed.data.data_final.slice(0, 10)}T23:59:59.999`);
+        if (Number.isNaN(inicioLivre.getTime()) || Number.isNaN(fimLivre.getTime()) || fimLivre < inicioLivre) {
+          return { ok: false, erro: "Período livre inválido.", codigo: "VALIDACAO" };
+        }
+        faixaSelecionada = { inicio: inicioLivre, fim: fimLivre };
+        tipoFaixa = "personalizado";
+      }
       const totalDiasFaixa = diferencaDias(faixaSelecionada.inicio, faixaSelecionada.fim);
       const inicioPeriodoAnterior = new Date(faixaSelecionada.inicio);
       inicioPeriodoAnterior.setDate(inicioPeriodoAnterior.getDate() - totalDiasFaixa);
@@ -79,16 +107,16 @@ export const resumoOperacoes = {
         else alvo.abertos += 1;
       }
       const evolucaoSemanalMap = new Map<string, { label: string; ordem: number; inicio: Date; fim: Date; cotas: number; volume: number }>();
-      if (periodo === "semanal" || (periodo === "mensal" && totalDiasFaixa <= 10)) {
+      if (periodoEnum === "semanal" || (periodoEnum === "mensal" && totalDiasFaixa <= 10)) {
         for (let indice = 0; indice < totalDiasFaixa; indice += 1) {
           const data = new Date(faixaSelecionada.inicio);
           data.setDate(faixaSelecionada.inicio.getDate() + indice);
           evolucaoSemanalMap.set(`dia-${indice}`, {
-            label: periodo === "semanal" ? data.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit" }) : data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }),
+            label: periodoEnum === "semanal" ? data.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit" }) : data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }),
             ordem: indice, inicio: inicioDoDia(data), fim: fimDoDia(data), cotas: 0, volume: 0,
           });
         }
-      } else if (periodo === "mensal") {
+      } else if (periodoEnum === "mensal" && !faixaHumanizada) {
         const totalSemanas = Math.max(1, Math.floor((faixaSelecionada.fim.getDate() - 1) / 7) + 1);
         for (let semana = 1; semana <= totalSemanas; semana += 1) {
           const inicio = new Date(faixaSelecionada.inicio.getFullYear(), faixaSelecionada.inicio.getMonth(), (semana - 1) * 7 + 1);
@@ -148,7 +176,7 @@ export const resumoOperacoes = {
         rankings: { atendentes: rankingsAtendentes },
         operacao: { pendencias: { total: pendencias.length, criticas: pendencias.filter((p) => p.tipo === "DOCUMENTO_APROVACAO_PENDENTE" || p.tipo === "PLANO_PAGAMENTO_PENDENTE").length, alertas: pendencias.filter((p) => p.tipo === "ESTAGIO_PARADO" || p.tipo === "APROVACAO_GERENCIA_PENDENTE").length, leadsImpactados: new Set(pendencias.map((p) => p.id_lead)).size, itens: itensPendencia } },
         meta: { perfil: sessao.perfil, visaoEquipe: sessao.perfil !== "COLABORADOR", visaoIndividual: sessao.perfil === "COLABORADOR" },
-        filtro: { periodo: { tipo: periodo, inicio: faixaSelecionada.inicio.toISOString(), fim: faixaSelecionada.fim.toISOString() } },
+        filtro: { periodo: { tipo: tipoFaixa as ResumoPeriodoFiltro, inicio: faixaSelecionada.inicio.toISOString(), fim: faixaSelecionada.fim.toISOString() } },
       } };
     },
   },

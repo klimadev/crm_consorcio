@@ -1,31 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
 import { usePathname } from "next/navigation";
-import type { LaboratorioFeature } from "../types";
 
+/** Mantido apenas para compatibilidade de import; a página atual é monolítica (Lab Chat). */
 export function useLaboratorio() {
   const pathname = usePathname();
-
-  const features: LaboratorioFeature[] = useMemo(
-    () => [
-      {
-        id: "whatsapp-exporter",
-        nome: "WhatsApp Exporter",
-        descricao: "Exporte o historico de conversas do WhatsApp em formato texto.",
-        icone: "message-circle",
-        href: "/laboratorio",
-      },
-      {
-        id: "ai-agent",
-        nome: "AI Agent",
-        descricao: "Analise conversas com IA e gere follow-ups personalizados.",
-        icone: "sparkles",
-        href: "/laboratorio/ai-agent",
-      },
-    ],
-    [],
-  );
-
-  return { features, pathname };
+  return { features: [], pathname };
 }

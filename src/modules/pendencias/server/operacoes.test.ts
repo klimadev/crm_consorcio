@@ -35,8 +35,19 @@ describe("operações de pendências", () => {
 
     const resultado = await pendenciasOperacoes.listar.executar(contexto, {});
 
-    expect(resultado).toEqual({ ok: true, dados: { pendencias: [{ id_lead: "lead-1", lead: { id: "lead-1", nome: "Lead" } }] } });
+    expect(resultado).toEqual({ ok: true, dados: { pendencias: [{ id_lead: "lead-1", lead: { id: "lead-1", nome: "Lead" } }], total: 1 } });
     expect(detectarPendenciasDinamicas).toHaveBeenCalledWith("emp-1", "colab-1", { id_funcionario: "colab-1" });
+  });
+
+  it("com pagina/limite pagina a lista enriquecida e preserva o total", async () => {
+    vi.mocked(detectarPendenciasDinamicas).mockResolvedValue([
+      { id: "p1", id_lead: "lead-1" }, { id: "p2", id_lead: "lead-2" }, { id: "p3", id_lead: "lead-3" },
+    ] as never);
+    vi.mocked(prisma.lead.findMany).mockResolvedValue([
+      { id: "lead-1", nome: "Um" }, { id: "lead-2", nome: "Dois" }, { id: "lead-3", nome: "Três" },
+    ] as never);
+    const resultado = await pendenciasOperacoes.listar.executar(contexto, { pagina: 2, limite: 2 });
+    expect(resultado).toMatchObject({ ok: true, dados: { total: 3, pagina: 2, limite: 2, total_paginas: 2, tem_mais: false, pendencias: [{ id: "p3" }] } });
   });
 
   it("nega pendências de lead de outro colaborador", async () => {

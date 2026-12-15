@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ContextoOperacao } from "@/lib/dominio";
 
-vi.mock("@/lib/prisma", () => ({ prisma: { produto: { findMany: vi.fn<(...args: never[]) => unknown>(), findFirst: vi.fn<(...args: never[]) => unknown>(), create: vi.fn<(...args: never[]) => unknown>(), update: vi.fn<(...args: never[]) => unknown>() } } }));
+vi.mock("@/lib/prisma", () => ({ prisma: { produto: { count: vi.fn<(...args: never[]) => unknown>(), findMany: vi.fn<(...args: never[]) => unknown>(), findFirst: vi.fn<(...args: never[]) => unknown>(), create: vi.fn<(...args: never[]) => unknown>(), update: vi.fn<(...args: never[]) => unknown>() } } }));
 import { prisma } from "@/lib/prisma";
 import { produtosOperacoes } from "./operacoes";
 
@@ -25,6 +25,15 @@ describe("operações de produtos", () => {
     vi.mocked(prisma.produto.findFirst).mockResolvedValue(null);
     const resultado = await produtosOperacoes.obter.executar(contexto, { id: "prod-2" });
     expect(resultado).toMatchObject({ ok: false, codigo: "NAO_ENCONTRADO" });
+  });
+
+  it("com pagina/limite pagina no banco e devolve total/total_paginas", async () => {
+    vi.mocked(prisma.produto.count).mockResolvedValue(25 as never);
+    vi.mocked(prisma.produto.findMany).mockResolvedValue([{ id: "prod-21" }] as never);
+    const resultado = await produtosOperacoes.listar.executar(contexto, { pagina: 3, limite: 10 });
+    expect(resultado).toMatchObject({ ok: true, dados: { produtos: [{ id: "prod-21" }], total: 25, pagina: 3, limite: 10, total_paginas: 3, tem_mais: false } });
+    expect(prisma.produto.count).toHaveBeenCalledWith({ where: { id_empresa: "emp-1" } });
+    expect(prisma.produto.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 20, take: 10 }));
   });
 
   it("ordena os campos do layout ao criar", async () => {

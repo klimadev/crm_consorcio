@@ -12,6 +12,20 @@ import type {
 } from "../types";
 import { getGravidadePendencia } from "./use-pendencias-globais";
 
+export const DIAS_PARADO_KANBAN = 3;
+
+export function leadEstaParado(
+  lead: Pick<Lead, "atualizado_em" | "id_estagio">,
+  tipoEstagio: string | undefined,
+  agoraMs: number,
+): boolean {
+  if (tipoEstagio === "GANHO" || tipoEstagio === "PERDIDO") return false;
+  const diasParados = Math.floor(
+    (agoraMs - new Date(lead.atualizado_em).getTime()) / (1000 * 60 * 60 * 24),
+  );
+  return diasParados > DIAS_PARADO_KANBAN;
+}
+
 function leadPassaFiltros(
   pendenciaInfo: PendenciaLeadInfo | undefined,
   filtros: KanbanFilters,
@@ -261,11 +275,8 @@ export function useKanbanDerivacoes({
       if (!estagiosFechados.has(lead.id_estagio)) {
         valorTotalEmAberto += lead.valor_consorcio || 0;
 
-        const diasParados = Math.floor(
-          (agoraMs - new Date(lead.atualizado_em).getTime()) / (1000 * 60 * 60 * 24),
-        );
-
-        if (diasParados > 3) {
+        const tipoEstagio = estagios.find((estagio) => estagio.id === lead.id_estagio)?.tipo;
+        if (leadEstaParado(lead, tipoEstagio, agoraMs)) {
           leadsParados++;
         }
       }
@@ -277,6 +288,12 @@ export function useKanbanDerivacoes({
       valorTotalEmAberto,
     };
   }, [agoraMs, estagios, leadsVisiveis]);
+
+  // "Parado" por coluna usa exatamente leadEstaParado (GANHO/PERDIDO excluídos).
+  const tipoPorEstagio = useMemo(
+    () => new Map(estagios.map((estagio) => [estagio.id, estagio.tipo])),
+    [estagios],
+  );
 
   const resumoPorEstagio = useMemo((): Record<string, ResumoEstagioKanban> => {
     const mapa: Record<string, ResumoEstagioKanban> = {};
@@ -302,17 +319,13 @@ export function useKanbanDerivacoes({
         resumo.pendencias += 1;
       }
 
-      const diasParados = Math.floor(
-        (agoraMs - new Date(lead.atualizado_em).getTime()) / (1000 * 60 * 60 * 24),
-      );
-
-      if (diasParados > 3) {
+      if (leadEstaParado(lead, tipoPorEstagio.get(lead.id_estagio), agoraMs)) {
         resumo.parados += 1;
       }
     }
 
     return mapa;
-  }, [agoraMs, estagios, leadsVisiveis, pendenciasPorLead]);
+  }, [agoraMs, estagios, tipoPorEstagio, leadsVisiveis, pendenciasPorLead]);
 
   return {
     filtros,

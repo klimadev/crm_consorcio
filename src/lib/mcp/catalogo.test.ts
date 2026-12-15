@@ -66,12 +66,24 @@ const MATRIZ_D4 = [
   ["crm_product_update", EMPRESA_GERENTE, "write"],
   ["crm_dashboard_summary", TODOS, "read"],
   ["crm_document_upload", TODOS, "write"],
+  ["crm_performance_history", TODOS, "read"],
+  ["crm_whatsapp_instances_list", EMPRESA_GERENTE, "read"],
+  ["crm_automations_list", EMPRESA_GERENTE, "read"],
+  ["crm_automation_schedules_list", EMPRESA_GERENTE, "read"],
+  ["crm_chat_conversations_list", TODOS, "read"],
+  ["crm_chat_messages_list", TODOS, "read"],
+  ["crm_audit_history_list", TODOS, "read"],
+  ["crm_agents_list", TODOS, "read"],
+  ["crm_premium_insights", TODOS, "read"],
+  ["crm_session_context", TODOS, "read"],
+  ["crm_api_keys_list", EMPRESA, "read"],
+  ["crm_movement_history_list", TODOS, "read"],
   ["crm_backup_export", EMPRESA, "sensitive"],
 ] as const;
 
 describe("catálogo fechado MCP", () => {
-  it("tem exatamente as 54 linhas da D4, na mesma ordem", () => {
-    expect(CATALOGO_MCP).toHaveLength(54);
+  it("tem exatamente as 66 linhas da D4, na mesma ordem", () => {
+    expect(CATALOGO_MCP).toHaveLength(66);
     expect(
       CATALOGO_MCP.map((tool) => [tool.nome, tool.perfisPermitidos, tool.categoria]),
     ).toStrictEqual(MATRIZ_D4);
@@ -80,7 +92,7 @@ describe("catálogo fechado MCP", () => {
   it("usa nomes únicos, versão 1, descrições, domínios e categorias válidas", () => {
     const categorias = new Set(["read", "write", "sensitive", "destructive", "financial_write"]);
 
-    expect(new Set(CATALOGO_MCP.map((tool) => tool.nome)).size).toBe(54);
+    expect(new Set(CATALOGO_MCP.map((tool) => tool.nome)).size).toBe(66);
     for (const tool of CATALOGO_MCP) {
       expect(tool.nome).toMatch(/^crm_[a-z0-9]+(?:_[a-z0-9]+)*$/);
       expect(tool.versao).toBe(1);
@@ -92,7 +104,7 @@ describe("catálogo fechado MCP", () => {
 
   it("não expõe ferramentas de WhatsApp, autenticação ou desenvolvimento", () => {
     for (const tool of CATALOGO_MCP) {
-      expect(tool.nome).not.toMatch(/whatsapp|login|logout|internal|dev/i);
+      expect(tool.nome).not.toMatch(/crm_whatsapp_send|crm_login|logout|internal|dev/i);
     }
   });
 });

@@ -77,7 +77,7 @@ describe("registry MCP", () => {
     }])).toThrow("Handler ausente");
   });
 
-  it("pode exigir cobertura integral das 54 tools", () => {
+  it("pode exigir cobertura integral das 66 tools", () => {
     expect.hasAssertions();
 
     expect(() => comporRegistroMcp([], true)).toThrow(

@@ -617,6 +617,7 @@ export const esquemaReabrirParcela = z.object({}).strict();
 
 export const esquemaListarRecebimentos = z.object({
   busca: z.string().trim().max(200, "Busca muito longa.").optional().describe("Busca textual por lead ou cliente."),
+  periodo: z.string().trim().max(80).optional().describe('Periodo humanizado resolvido no servidor (ex.: "ultimos 30 dias", "este mes"). Prevalece sobre data_inicial/data_final.'),
   data_inicial: z.string().trim().max(40).optional().describe("Data inicial do filtro em YYYY-MM-DD."),
   data_final: z.string().trim().max(40).optional().describe("Data final do filtro em YYYY-MM-DD."),
   id_pdv: z.string().min(1, "PDV invalido.").optional().describe("Restringe a um PDV."),
@@ -628,6 +629,7 @@ export const esquemaListarRecebimentos = z.object({
   dia_vencimento: z.coerce.number().int().refine((v) => v === 15 || v === 20, "Dia de vencimento deve ser 15 ou 20.").optional().describe("Recorte pelo dia do vencimento (15 ou 20)."),
   pagina: z.coerce.number().int().min(1, "Pagina deve ser maior ou igual a 1.").default(1).describe("Pagina atual, minimo 1."),
   por_pagina: z.coerce.number().int().min(1, "Por pagina deve ser maior ou igual a 1.").max(100, "Por pagina no maximo 100.").default(50).describe("Itens por pagina, de 1 a 100."),
+  limite: z.coerce.number().int().min(1, "Limite deve ser maior ou igual a 1.").max(100, "Limite no maximo 100.").optional().describe("Alias de por_pagina usado na paginação MCP/Lab (pagina/limite)."),
 }).strict();
 
 export const CARGOS_EQUIPE = ["COLABORADOR", "GERENTE", "ADMINISTRADOR"] as const;

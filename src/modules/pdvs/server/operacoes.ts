@@ -3,8 +3,12 @@ import type { ContextoOperacao, ResultadoOperacao } from "@/lib/dominio";
 import { prisma } from "@/lib/prisma";
 import { esquemaAtualizarPdv, esquemaCriarPdv, mensagemErroValidacao } from "@/lib/validacoes";
 import { erroInterno, naoEncontrado, semPermissao, validacao } from "@/lib/resultado-operacao";
+import { esquemaPaginacaoMcp, metadadosPaginacao, paginacaoSolicitada, parametrosPaginacao } from "@/lib/mcp/paginacao";
 
-export const schemaListarPdvs = z.object({}).strict();
+export const schemaListarPdvs = z.object({
+  pagina: esquemaPaginacaoMcp.shape.pagina.optional(),
+  limite: esquemaPaginacaoMcp.shape.limite.optional(),
+}).strict();
 export const schemaIdPdv = z.object({ id: z.string().min(1, "PDV invalido.").describe("UUID do PDV.") }).strict();
 export const schemaCriarPdv = esquemaCriarPdv;
 export const schemaAtualizarPdv = esquemaAtualizarPdv.extend(schemaIdPdv.shape);
@@ -16,19 +20,27 @@ async function validarInstancia(contexto: ContextoOperacao, id?: string | null) 
 
 export const pdvsOperacoes = {
   listar: {
-    async executar(contexto: ContextoOperacao, _entrada: unknown): Promise<ResultadoOperacao<unknown>> {
+    async executar(contexto: ContextoOperacao, entrada: unknown): Promise<ResultadoOperacao<unknown>> {
+      const parsed = schemaListarPdvs.safeParse(entrada ?? {});
+      if (!parsed.success) return validacao("Parâmetros de busca inválidos.");
       const idPdvRestrito = contexto.perfil === "EMPRESA" ? null : contexto.id_pdv;
       if (contexto.perfil !== "EMPRESA" && !idPdvRestrito) return { ok: true, dados: { pdvs: [] } };
-      const pdvs = await prisma.pdv.findMany({
-        where: { id_empresa: contexto.id_empresa, ...(idPdvRestrito ? { id: idPdvRestrito } : {}) },
-        select: {
-          id: true, nome: true, id_whatsapp_instancia: true,
-          whatsapp_instancia: { select: { id: true, nome: true, status: true } },
-          funcionarios: { where: { id_empresa: contexto.id_empresa }, select: { id: true, nome: true, cargo: true, ativo: true }, orderBy: [{ ativo: "desc" }, { nome: "asc" }] },
-        },
-        orderBy: { nome: "asc" },
-      });
-      return { ok: true, dados: { pdvs } };
+      const where = { id_empresa: contexto.id_empresa, ...(idPdvRestrito ? { id: idPdvRestrito } : {}) };
+      const select = {
+        id: true, nome: true, id_whatsapp_instancia: true,
+        whatsapp_instancia: { select: { id: true, nome: true, status: true } },
+        funcionarios: { where: { id_empresa: contexto.id_empresa }, select: { id: true, nome: true, cargo: true, ativo: true }, orderBy: [{ ativo: "desc" }, { nome: "asc" }] },
+      } as const;
+      const pagina = paginacaoSolicitada(entrada);
+      if (!pagina) {
+        const pdvs = await prisma.pdv.findMany({ where, select, orderBy: { nome: "asc" } });
+        return { ok: true, dados: { pdvs } };
+      }
+      const [total, pdvs] = await Promise.all([
+        prisma.pdv.count({ where }),
+        prisma.pdv.findMany({ where, select, orderBy: { nome: "asc" }, ...parametrosPaginacao(pagina) }),
+      ]);
+      return { ok: true, dados: { pdvs, ...metadadosPaginacao(pagina, total) } };
     },
   },
   criar: {

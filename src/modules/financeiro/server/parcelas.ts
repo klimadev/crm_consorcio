@@ -1,3 +1,4 @@
+import { registrarHistoricoMovimentacao } from "@/lib/historico-movimentacao";
 import { z } from "zod";
 import type { ContextoOperacao, ResultadoOperacao } from "@/lib/dominio";
 import { sessaoDoContexto } from "@/lib/contexto-operacao";
@@ -13,12 +14,15 @@ import {
 } from "@/lib/validacoes";
 import { inicioDoDia } from "@/lib/financeiro/parcelas";
 import { invalidarCacheRecebimentos } from "@/lib/financeiro/cache-recebimentos";
+import { metadadosPaginacao } from "@/lib/mcp/paginacao";
 
 export const esquemaListarParcelas = z.object({
   id_lead: z.string().min(1, "Lead invalido.").optional().describe("Filtra parcelas de um lead."),
   status: z.string().trim().max(40).optional().describe("Filtra por status financeiro."),
   tab: z.enum(["proximos", "atrasados", "recebidos", "canceladas"]).optional().describe("Aba de parcelas."),
   limit: z.coerce.number().int().min(1).max(300).optional().describe("Máximo de parcelas retornadas, até 300."),
+  pagina: z.coerce.number().int().min(1).optional().describe("Página solicitada (a partir de 1); com pagina, limit vira tamanho da página."),
+  limite: z.coerce.number().int().min(1).max(300).optional().describe("Tamanho da página (alias de limit quando pagina é informada)."),
 }).strict();
 export const esquemaExcluirPlano = z.object({
   id_lead: z.string().min(1, "Lead invalido.").describe("UUID do lead dono do plano."),
@@ -64,10 +68,23 @@ function gerarDatasVencimento(dataInicial: Date, quantidade: number): Date[] {
 export async function listarParcelas(
   contexto: ContextoOperacao,
   entrada: EntradaListarParcelas,
-): Promise<ResultadoOperacao<{ parcelas: unknown[] }>> {
+): Promise<ResultadoOperacao<{
+  parcelas: unknown[];
+  total: number;
+  tem_mais: boolean;
+  pagina?: number;
+  limite?: number;
+  total_paginas?: number;
+}>> {
   const validacao = validar(esquemaListarParcelas, entrada);
   if (!validacao.ok) return validacao;
-  const { id_lead: idLead, status, tab, limit = 50 } = validacao.dados;
+  const { id_lead: idLead, status, tab, limit, pagina, limite } = validacao.dados;
+  const paginado = pagina !== undefined || limite !== undefined;
+  const take = paginado
+    ? Math.min(Math.max(Number(limite ?? limit ?? 50), 1), 300)
+    : Math.min(Math.max(Number(limit ?? 50), 1), 300);
+  const paginaAtual = Math.max(1, Math.floor(Number(pagina ?? 1)) || 1);
+  const skip = paginado ? (paginaAtual - 1) * take : 0;
 
   if (tab && contexto.perfil !== "EMPRESA") return falha("SEM_PERMISSAO", "Sem permissão.");
 
@@ -95,14 +112,21 @@ export async function listarParcelas(
           ? { ...whereBase, status: { in: ["CANCELADA", "ABORTADA"] } }
           : status ? { ...whereBase, status } : whereBase;
 
-  const parcelas = await prisma.parcela.findMany({
-    where: whereFiltro,
-    include: { lead: { select: { id: true, nome: true, telefone: true, valor_consorcio: true } } },
-    orderBy: tab === "recebidos"
-      ? [{ data_pagamento: "desc" }, { data_vencimento: "desc" }]
-      : [{ data_vencimento: "asc" }],
-    take: Number.isFinite(limit) ? Math.min(Math.max(limit, 1), 300) : 50,
-  });
+  const [parcelasMaisUm, total] = await Promise.all([
+    prisma.parcela.findMany({
+      where: whereFiltro,
+      include: { lead: { select: { id: true, nome: true, telefone: true, valor_consorcio: true } } },
+      orderBy: tab === "recebidos"
+        ? [{ data_pagamento: "desc" }, { data_vencimento: "desc" }]
+        : [{ data_vencimento: "asc" }],
+      skip,
+      take: take + 1,
+    }),
+    prisma.parcela.count({ where: whereFiltro }),
+  ]);
+
+  const tem_mais = parcelasMaisUm.length > take;
+  const parcelas = parcelasMaisUm.slice(0, take);
 
   return {
     ok: true,
@@ -111,6 +135,9 @@ export async function listarParcelas(
         if (parcela.status === "PAGA" || parcela.data_pagamento || parcela.status === "CANCELADA" || parcela.status === "ABORTADA") return parcela;
         return { ...parcela, status: inicioDoDia(parcela.data_vencimento) < hoje ? "ATRASADA" : "AGUARDANDO" };
       }),
+      total,
+      tem_mais,
+      ...(paginado ? metadadosPaginacao({ pagina: paginaAtual, limite: take }, total) : {}),
     },
   };
 }
@@ -310,6 +337,13 @@ export async function atualizarParcela(
       ...(dados.observacao_cobranca !== undefined ? { observacao_cobranca: dados.observacao_cobranca } : {}),
     },
   });
+  if (proximoStatus !== parcela.status) {
+    await registrarHistoricoMovimentacao(prisma, {
+      idEmpresa: contexto.id_empresa, idParcela: parcela.id, idLead: parcela.id_lead,
+      tipo: "PARCELA_ATUALIZAR", de: parcela.status, para: proximoStatus,
+      idUsuario: contexto.id_usuario, origem: contexto.origem ?? "WEB",
+    });
+  }
   invalidarCacheRecebimentos(contexto.id_empresa, contexto.dry_run);
   return { ok: true, dados: { parcela: atualizada } };
 }
@@ -329,6 +363,11 @@ export async function pagarParcela(
   const atualizada = await prisma.parcela.update({
     where: { id: parcela.id },
     data: { status: "PAGA", data_pagamento: new Date(validacao.dados.data_pagamento) },
+  });
+  await registrarHistoricoMovimentacao(prisma, {
+    idEmpresa: contexto.id_empresa, idParcela: parcela.id, idLead: parcela.id_lead,
+    tipo: "PARCELA_PAGAR", de: parcela.status, para: "PAGA",
+    idUsuario: contexto.id_usuario, origem: contexto.origem ?? "WEB",
   });
   invalidarCacheRecebimentos(contexto.id_empresa, contexto.dry_run);
   return { ok: true, dados: { parcela: atualizada } };
@@ -354,12 +393,18 @@ export async function cancelarParcela(
   };
   if (dados.modo === "PONTUAL") {
     await prisma.parcela.update({ where: { id: parcela.id }, data: { status: "CANCELADA", ...dadosCancelamento } });
+    await registrarHistoricoMovimentacao(prisma, {
+      idEmpresa: contexto.id_empresa, idParcela: parcela.id, idLead: parcela.id_lead,
+      tipo: "PARCELA_CANCELAR", de: parcela.status, para: "CANCELADA",
+      idUsuario: contexto.id_usuario, origem: contexto.origem ?? "WEB", detalhe: dadosCancelamento.motivo_cancelamento,
+    });
     invalidarCacheRecebimentos(contexto.id_empresa, contexto.dry_run);
     return { ok: true, dados: { ok: true, canceladas: 1, abortadas: 0 } };
   }
 
   const abortadas = await prisma.$transaction(async (tx) => {
     await tx.parcela.update({ where: { id: parcela.id }, data: { status: "CANCELADA", ...dadosCancelamento } });
+
     const resultado = await tx.parcela.updateMany({
       where: {
         id_empresa: contexto.id_empresa,
@@ -370,6 +415,11 @@ export async function cancelarParcela(
       data: { status: "ABORTADA", ...dadosCancelamento },
     });
     return resultado.count;
+  });
+  await registrarHistoricoMovimentacao(prisma, {
+    idEmpresa: contexto.id_empresa, idParcela: parcela.id, idLead: parcela.id_lead,
+    tipo: "PARCELA_CANCELAR", de: parcela.status, para: "CANCELADA",
+    idUsuario: contexto.id_usuario, origem: contexto.origem ?? "WEB", detalhe: dadosCancelamento.motivo_cancelamento,
   });
   invalidarCacheRecebimentos(contexto.id_empresa, contexto.dry_run);
   return { ok: true, dados: { ok: true, canceladas: 1, abortadas } };
@@ -390,6 +440,11 @@ export async function reabrirParcela(
   const reaberta = await prisma.parcela.update({
     where: { id: parcela.id },
     data: { status: "AGUARDANDO", motivo_cancelamento: null, cancelado_em: null, cancelado_por: null },
+  });
+  await registrarHistoricoMovimentacao(prisma, {
+    idEmpresa: contexto.id_empresa, idParcela: parcela.id, idLead: parcela.id_lead,
+    tipo: "PARCELA_REABRIR", de: parcela.status, para: "AGUARDANDO",
+    idUsuario: contexto.id_usuario, origem: contexto.origem ?? "WEB",
   });
   invalidarCacheRecebimentos(contexto.id_empresa, contexto.dry_run);
   return { ok: true, dados: { ok: true, parcela: reaberta } };

@@ -28,10 +28,10 @@ describe("presets de agentes", () => {
     }
   });
 
-  it("oferece o preset CRM completo com todas as 54 tools e aprovação para escrita", () => {
+  it("oferece o preset CRM completo com todas as 66 tools e aprovação para escrita", () => {
     const completo = PRESETS_AGENTES.find((preset) => preset.id === "crm-completo");
 
-    expect(completo?.tools).toHaveLength(54);
+    expect(completo?.tools).toHaveLength(66);
     expect(new Set(completo?.tools.map((tool) => tool.nome))).toEqual(
       new Set(CATALOGO_MCP.map((tool) => tool.nome)),
     );
@@ -57,9 +57,9 @@ describe("presets de agentes", () => {
     }
   });
 
-  it("não possui ferramentas ou instruções de WhatsApp", () => {
+  it("não possui ferramentas de envio de WhatsApp (leitura é permitida)", () => {
     for (const preset of PRESETS_AGENTES) {
-      expect(JSON.stringify(preset)).not.toMatch(/whatsapp/i);
+      expect(JSON.stringify(preset)).not.toMatch(/whatsapp_send|send_message|evolution/i);
     }
   });
 

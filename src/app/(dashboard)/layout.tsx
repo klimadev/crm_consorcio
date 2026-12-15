@@ -24,7 +24,7 @@ export default async function LayoutDashboard({
     <ProvidersWrapper sessao={sessao}>
       <div className="min-h-screen bg-background lg:flex">
         <SidebarPrincipal sessao={sessao} dadosUsuario={dadosUsuario} />
-        <main className="flex min-w-0 flex-1 flex-col p-4 lg:px-4 lg:py-3 xl:px-5">
+        <main className="flex min-w-0 flex-1 flex-col px-4 pb-4 pt-16 lg:px-4 lg:py-3 xl:px-5">
           <DashboardErrorBoundary>
             {children}
           </DashboardErrorBoundary>

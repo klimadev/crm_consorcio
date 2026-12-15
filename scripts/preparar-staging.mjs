@@ -57,7 +57,12 @@ function deveExcluir(caminhoRelativo) {
   const nome = path.basename(caminhoRelativo).toLowerCase();
   const normalizado = caminhoRelativo.split(path.sep).join("/");
 
-  if (partes.some((parte) => [".git", "node_modules", ".next", "backups", "backup"].includes(parte))) {
+  // "backup"/"backups" só na raiz (artefatos): dentro de src/ é código do módulo de backup.
+  const naRaiz = partes.length === 1;
+  const excluido =
+    partes.some((parte) => [".git", "node_modules", ".next"].includes(parte)) ||
+    (naRaiz && partes.some((parte) => ["backups", "backup"].includes(parte)));
+  if (excluido) {
     return true;
   }
   if (partes.some((parte) => [".tmp", "tmp", ".temp", "temp"].includes(parte.toLowerCase()))) {

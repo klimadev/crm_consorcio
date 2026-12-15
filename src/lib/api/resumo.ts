@@ -23,7 +23,7 @@ export type ResumoSerieSemanal = {
   bateuMetaVolume: boolean;
 };
 
-export type ResumoPeriodoFiltro = "todo" | "mensal" | "semanal";
+export type ResumoPeriodoFiltro = "todo" | "mensal" | "semanal" | "personalizado";
 
 export type ResumoPeriodoFaixa = {
   tipo: ResumoPeriodoFiltro;

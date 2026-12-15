@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { calcularPendenciasLead, type PendenciaCalculada } from "@/lib/calculo-pendencias";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Estagio, Funcionario, Lead, Pdv } from "../types";
-import { usePendenciasGlobais, type PendenciaInfo } from "./use-pendencias-globais";
+import { usePendenciasGlobais } from "./use-pendencias-globais";
 import { useKanbanRealtime } from "./use-kanban-realtime";
 
 type UseKanbanDadosParams = {
@@ -23,7 +22,6 @@ export function useKanbanDados({ addToast }: UseKanbanDadosParams = {}) {
   const {
     resumo: resumoPendencias,
     recarregar: recarregarPendencias,
-    atualizarComDadosLocais,
     notificacoesAtivadas,
     alternarNotificacoes,
     permissaoNotificacao,
@@ -72,29 +70,9 @@ export function useKanbanDados({ addToast }: UseKanbanDadosParams = {}) {
     return () => clearTimeout(timer);
   }, [bootstrap]);
 
-  const todasPendenciasLocais = useMemo<PendenciaCalculada[]>(() => {
-    const pendencias: PendenciaCalculada[] = [];
-    const mapaEstagios = Object.fromEntries(estagios.map((estagio) => [estagio.id, estagio]));
-
-    for (const lead of leads) {
-      const estagio = mapaEstagios[lead.id_estagio];
-      if (!estagio) continue;
-      pendencias.push(...calcularPendenciasLead(lead, estagio));
-    }
-
-    return pendencias;
-  }, [leads, estagios]);
-
-  const sincronizarPendencias = useCallback(() => {
-    atualizarComDadosLocais(todasPendenciasLocais as PendenciaInfo[]);
-  }, [atualizarComDadosLocais, todasPendenciasLocais]);
-
-  useEffect(() => {
-    if (leads.length > 0 || estagios.length > 0) {
-      sincronizarPendencias();
-    }
-  }, [leads, estagios, sincronizarPendencias]);
-
+  // O resumo global de pendências vem exclusivamente de /api/pendencias.
+  // Derivar pendências só dos leads carregados na tela sobrescreveria o total
+  // da empresa com um recorte parcial — por isso não sincronizamos estado local aqui.
   return {
     estagios,
     setEstagios,

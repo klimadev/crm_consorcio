@@ -335,3 +335,73 @@ export async function consultarTotalRecebidoAnterior(
   )) as LinhaSQL[];
   return paraNumero(linhas[0]?.total);
 }
+
+// Recebidos no período agrupados pelo funcionário responsável pelo lead.
+//
+// Por quê raw: o Prisma não expressa GROUP BY por campo de relação
+// (lead.id_funcionario) com agregação de parcela — groupBy em parcela só
+// alcança id_lead, forçando busca de leads e agrupamento em memória. Esta
+// consulta faz o agrupamento e a ordenação no banco em um único scan,
+// parametrizado, sem N+1 e sem trazer parcelas para memória.
+//
+// Mesma semântica de "recebido no período" do resumo existente: status PAGA,
+// data_pagamento dentro de [data_inicial, data_final], escopo da empresa e
+// filtros de funcionário/PDV já aplicados. A busca textual não se aplica: o
+// recorte é de desempenho do funcionário, não de leads encontrados por nome.
+// É a fonte estruturada de desempenho individual por período para o Lab Chat
+// e agentes — sem reconstruir um histórico de movimentação de lead/parcela
+// que não existe.
+export async function consultarRecebidosPorFuncionario(
+  prisma: PrismaClient,
+  filtros: {
+    idEmpresa: string;
+    dataInicial?: Date | null;
+    dataFinal?: Date | null;
+    idFuncionario?: string | null;
+    idPdv?: string | null;
+  },
+): Promise<Array<{ id_funcionario: string; recebidos_valor: number; recebidos_quantidade: number }>> {
+  const params: unknown[] = [];
+
+  const proximo = (valor: unknown): string => {
+    params.push(valor);
+    return "?";
+  };
+
+  const clausulas: string[] = [
+    `p.id_empresa = ${proximo(filtros.idEmpresa)}`,
+    "p.status = 'PAGA'",
+    "p.data_pagamento IS NOT NULL",
+  ];
+
+  if (filtros.dataInicial) clausulas.push(`p.data_pagamento >= ${proximo(filtros.dataInicial.getTime())}`);
+  if (filtros.dataFinal) clausulas.push(`p.data_pagamento <= ${proximo(filtros.dataFinal.getTime())}`);
+  if (filtros.idFuncionario) clausulas.push(`l.id_funcionario = ${proximo(filtros.idFuncionario)}`);
+
+  const precisaFuncionario = Boolean(filtros.idPdv);
+  const joins =
+    ' INNER JOIN "Lead" l ON l.id = p.id_lead' +
+    (precisaFuncionario ? ' LEFT JOIN "Funcionario" f ON f.id = l.id_funcionario' : "");
+
+  if (filtros.idPdv) clausulas.push(`f.id_pdv = ${proximo(filtros.idPdv)}`);
+
+  // Só funcionários atribuídos entram no desempenho individual.
+  clausulas.push("l.id_funcionario IS NOT NULL");
+
+  const sql =
+    "SELECT l.id_funcionario AS \"id_funcionario\", " +
+    "CAST(COALESCE(SUM(p.valor), 0) AS REAL) AS \"recebidos_valor\", " +
+    // COUNT volta BigInt no Prisma/SQLite — CAST p/ REAL igual às demais agregações deste módulo.
+    "CAST(COUNT(*) AS REAL) AS \"recebidos_quantidade\" " +
+    `FROM "Parcela" p${joins} WHERE ${clausulas.join(" AND ")} ` +
+    "GROUP BY l.id_funcionario " +
+    "ORDER BY recebidos_valor DESC";
+
+  const linhas = (await prisma.$queryRawUnsafe(sql, ...params)) as LinhaSQL[];
+
+  return linhas.map((linha) => ({
+    id_funcionario: String(linha.id_funcionario),
+    recebidos_valor: paraNumero(linha.recebidos_valor),
+    recebidos_quantidade: paraNumero(linha.recebidos_quantidade),
+  }));
+}

@@ -11,7 +11,7 @@ export function ModulePageShell({ children, spacing = "md", className }: ModuleP
   return (
     <section
       className={cn(
-        "min-w-0",
+        "min-w-0 pt-1",
         spacing === "md" ? "space-y-5" : "space-y-6",
         className,
       )}
