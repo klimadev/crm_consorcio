@@ -9,11 +9,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { aprovarLeadKanban } from "@/lib/api/kanban";
-import { useWhatsappChat } from "@/modules/whatsapp/hooks/use-whatsapp-chat";
-import { WhatsappChatPanel } from "@/modules/whatsapp/components/chat/whatsapp-chat-panel";
 import type { Estagio, Funcionario, Lead, PendenciaDinamica, StatusSalvamentoDetalhesLead } from "../types";
 import { obterMensagemErroKanban } from "../utils/erro";
 import { MENSAGENS_KANBAN } from "../utils/mensagens";
+import { validarDocumentoLeadUrl } from "../utils/validacoes";
 import { EmptyState } from "./empty-state";
 import { ConfirmDialog } from "./confirm-dialog";
 import { LeadDeleteConfirmDialog } from "./lead-delete-confirm-dialog";
@@ -116,13 +115,6 @@ export function LeadDetailsDrawer(props: LeadDetailsDrawerProps) {
   const initialUrl = leadSelecionado?.documento_aprovacao_url ?? "";
   const hasChanges = temAlteracoes || documentoAprovacaoUrl !== initialUrl;
   const podeRenderizarConteudo = Boolean(leadSelecionado?.id && leadSelecionado.nome);
-
-  const whatsappChat = useWhatsappChat({
-    leadId: leadSelecionado?.id,
-    enabled: Boolean(leadSelecionado),
-    markReadEnabled: tabAtiva === "chat" && Boolean(leadSelecionado),
-    pollMs: 30000,
-  });
 
   const textoUltimaAtualizacao = useMemo(() => {
     if (!ultimaAtualizacaoSalvaEm) return null;
@@ -326,19 +318,9 @@ export function LeadDetailsDrawer(props: LeadDetailsDrawerProps) {
   const handleSalvarUrlDocumento = async () => {
     if (!leadSelecionado) return;
     const url = documentoAprovacaoUrl.trim();
-    if (!url) {
-      setErroDetalhesLead(MENSAGENS_KANBAN.erro.urlDocumentoInvalida);
-      return;
-    }
-
-    try {
-      const urlValidada = new URL(url);
-      if (!["http:", "https:"].includes(urlValidada.protocol)) {
-        setErroDetalhesLead(MENSAGENS_KANBAN.erro.urlDocumentoInvalida);
-        return;
-      }
-    } catch {
-      setErroDetalhesLead(MENSAGENS_KANBAN.erro.urlDocumentoInvalida);
+    const erroUrl = validarDocumentoLeadUrl(url);
+    if (!url || erroUrl) {
+      setErroDetalhesLead(erroUrl ?? MENSAGENS_KANBAN.erro.urlDocumentoInvalida);
       return;
     }
 
@@ -450,25 +432,15 @@ export function LeadDetailsDrawer(props: LeadDetailsDrawerProps) {
           {podeRenderizarConteudo && leadSelecionado ? (
             <Tabs value={tabAtiva} onValueChange={setTabAtiva} className="flex min-h-0 flex-1 flex-col">
               <div className="border-b bg-muted px-3 py-1.5">
-                <TabsList className="grid h-10 w-full grid-cols-3 bg-background-surface">
-                  <TabsTrigger value="detalhes" className="text-sm data-[state=active]:bg-background-surface data-[state=active]:shadow-sm">
+                <TabsList className="grid h-10 w-full grid-cols-2 bg-background-surface">
+                  <TabsTrigger value="detalhes" className="text-sm font-medium data-[state=active]:bg-background-surface data-[state=active]:text-foreground data-[state=active]:shadow-sm">
                     <FileText className="mr-2 h-4 w-4" />
                     Detalhes
                   </TabsTrigger>
-                  <TabsTrigger value="chat" className="relative text-sm data-[state=active]:bg-background-surface data-[state=active]:shadow-sm">
-                    <MessageCircle className="mr-2 h-4 w-4" />
-                    Chat
-                    {whatsappChat.unreadCount > 0 ? <span className="ml-1 h-2 w-2 animate-pulse rounded-full bg-destructive" /> : null}
-                  </TabsTrigger>
-                  <TabsTrigger value="parcelas" className="text-sm data-[state=active]:bg-background-surface data-[state=active]:shadow-sm">
+                  <TabsTrigger value="parcelas" className="text-sm font-medium data-[state=active]:bg-background-surface data-[state=active]:text-foreground data-[state=active]:shadow-sm">
                     <Banknote className="mr-2 h-4 w-4" />
                     Parcelas
                   </TabsTrigger>
-                  {/* [HYPE CRM] Feature em desenvolvimento - Produtos será uma feature exclusiva do HYPE CRM */}
-                  {/* <TabsTrigger value="produtos" className="text-sm data-[state=active]:bg-background-surface data-[state=active]:shadow-sm">
-                    <Package className="mr-2 h-4 w-4" />
-                    Produtos
-                  </TabsTrigger> */}
                 </TabsList>
               </div>
 
@@ -524,31 +496,9 @@ export function LeadDetailsDrawer(props: LeadDetailsDrawerProps) {
                 />
               </TabsContent>
 
-              <TabsContent value="chat" className="m-0 flex-1 overflow-hidden">
-                <WhatsappChatPanel
-                  leadNome={leadSelecionado?.nome ?? "Lead"}
-                  messages={whatsappChat.messages}
-                  connectionStatus={whatsappChat.connectionStatus}
-                  loading={whatsappChat.loading}
-                  sending={whatsappChat.sending}
-                  canSend={whatsappChat.canSend}
-                  error={whatsappChat.error}
-                  blockedState={whatsappChat.blockedState}
-                  onSendMessage={whatsappChat.sendMessage}
-                  onSendMedia={whatsappChat.sendMedia}
-                  onSendAudio={whatsappChat.sendAudio}
-                  onRetryMessage={whatsappChat.retryMessage}
-                />
-              </TabsContent>
-
               <TabsContent value="parcelas" className="m-0 flex-1 overflow-y-auto p-3">
                 <LeadParcelasTab leadId={leadSelecionado.id} perfil={perfil} />
               </TabsContent>
-
-              {/* [HYPE CRM] Feature em desenvolvimento - Produtos será uma feature exclusiva do HYPE CRM */}
-              {/* <TabsContent value="produtos" className="m-0 flex-1 overflow-y-auto p-4">
-                <LeadProdutosTab leadId={leadSelecionado.id} />
-              </TabsContent> */}
             </Tabs>
           ) : (
             <EmptyState

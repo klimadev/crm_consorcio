@@ -15,6 +15,7 @@ import type { SessaoToken } from "@/lib/tipos";
 import type { ChatConnectionStatus, WhatsappChatMessage } from "@/modules/whatsapp/types";
 import type { ConversaResumo, ConversasResponse } from "@/modules/chat/types";
 import { Prisma } from "@prisma/client";
+import { semAcentoSql, termoLikeSemAcento } from "@/lib/busca-sql";
 
 const encoder = new TextEncoder();
 const HEARTBEAT_MS = 15000;
@@ -405,7 +406,7 @@ export async function obterSnapshotConversas(
   }
 
   const condicaoBusca = busca
-    ? Prisma.sql`AND (LOWER(l.nome) LIKE ${"%" + busca.toLowerCase() + "%"} OR l.telefone LIKE ${"%" + busca + "%"})`
+    ? Prisma.sql`AND (${semAcentoSql("l.nome")} LIKE ${termoLikeSemAcento(busca)} OR l.telefone LIKE ${"%" + busca + "%"})`
     : Prisma.empty;
 
   const condicaoCursor = cursor

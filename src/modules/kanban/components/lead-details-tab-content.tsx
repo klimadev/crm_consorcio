@@ -1,4 +1,4 @@
-import { AlertCircle, Building2, CheckCircle2, Clock3, FileText, Phone, Send, ShieldCheck, Trash2, User, UserCog, XCircle } from "lucide-react";
+import { AlertCircle, Building2, CheckCircle2, Clock3, FileText, Info, Phone, Send, ShieldCheck, Trash2, User, UserCog, X, XCircle } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -9,6 +9,7 @@ import { aplicaMascaraMoedaBr, aplicaMascaraTelefoneBr, cn, converteMoedaBrParaN
 import type { Estagio, Funcionario, Lead, PendenciaDinamica } from "../types";
 import { ActionButton } from "./action-button";
 import { FuncionarioSelectOptions, obterResumoFuncionario } from "./funcionario-select-options";
+import { useToast } from "@/components/ui/toast";
 import { MENSAGENS_KANBAN } from "../utils/mensagens";
 import { validarArquivoDocumentoLead, validarDocumentoLeadUrl, validarTelefoneLead } from "../utils/validacoes";
 import { TransferirLeadDialog } from "./transferir-lead-dialog";
@@ -128,6 +129,15 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
   const valorResponsavel = funcionarioResponsavel?.id ?? RESPONSAVEL_NAO_ENCONTRADO;
   const nomeGestorAprovacao = gestorAprovacao?.nome;
   const [dialogTransferirAberto, setDialogTransferirAberto] = useState(false);
+  const { addToast } = useToast();
+
+  const handleAvisoDerivacao = () => {
+    addToast({
+      type: "warning",
+      title: "PDV e gestores vêm do responsável",
+      description: "PDV e gestores são definidos automaticamente a partir do responsável. Para alterá-los, mude o Responsável selecionado.",
+    });
+  };
 
   const temTransferenciaPendente =
     leadSelecionado.transferencia_pendente &&
@@ -176,19 +186,19 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
 
         <div className="rounded-2xl border border-border bg-background-surface p-4 shadow-sm shadow-black/20">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-foreground-disabled">Resumo rápido</p>
-          <div className="mt-3 space-y-2 text-sm">
-            <div className="flex items-center justify-between rounded-xl bg-muted/70 px-3 py-2">
-              <span className="text-foreground-muted">Pendências</span>
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+            <span className="flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/70 px-3 py-1">
               <span className="font-semibold text-foreground">{totalPendencias}</span>
-            </div>
-            <div className="flex items-center justify-between rounded-xl bg-muted/70 px-3 py-2">
-              <span className="text-foreground-muted">Documento</span>
+              <span className="text-foreground-muted">Pendências</span>
+            </span>
+            <span className="flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/70 px-3 py-1">
               <span className="font-semibold text-foreground">{leadSelecionado.documento_aprovacao_url ? "Enviado" : "Pendente"}</span>
-            </div>
-            <div className="flex items-center justify-between rounded-xl bg-muted/70 px-3 py-2">
-              <span className="text-foreground-muted">Ajustes locais</span>
+              <span className="text-foreground-muted">Documento</span>
+            </span>
+            <span className="flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/70 px-3 py-1">
               <span className="font-semibold text-foreground">{hasChanges ? "Sim" : "Não"}</span>
-            </div>
+              <span className="text-foreground-muted">Ajustes locais</span>
+            </span>
           </div>
 
           {hasChanges ? (
@@ -210,52 +220,6 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
                 }}
                 disabled={aprovando || salvando || uploadando}
               />
-              <div className="grid gap-2 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <label htmlFor="lead-gestor-aprovacao" className="text-xs font-medium text-foreground-muted">Gestor</label>
-                  <Select
-                    value={gestorIdAprovacao ?? "sem_gestor"}
-                    onValueChange={(value) => setGestorIdAprovacao(value === "sem_gestor" ? null : value)}
-                    disabled={aprovando || salvando || uploadando || Boolean(leadSelecionado.aprovado_em)}
-                  >
-                    <SelectTrigger id="lead-gestor-aprovacao" className="h-10 rounded-xl">
-                      <SelectValue placeholder="Selecione o gestor" />
-                    </SelectTrigger>
-                    <SelectContent className="max-h-80">
-                      <SelectItem value="sem_gestor">Sem gestor</SelectItem>
-                      <FuncionarioSelectOptions
-                        funcionarios={funcionariosGerentes.length > 0 ? funcionariosGerentes : funcionarios}
-                        funcionarioAtualId={gestorIdAprovacao}
-                      />
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-foreground-muted">
-                    {obterResumoFuncionario(gestorAprovacao)}
-                  </p>
-                </div>
-                <div className="space-y-1.5">
-                  <label htmlFor="lead-consultor-aprovacao" className="text-xs font-medium text-foreground-muted">Consultor</label>
-                  <Select
-                    value={consultorIdAprovacao ?? "sem_consultor"}
-                    onValueChange={(value) => setConsultorIdAprovacao(value === "sem_consultor" ? null : value)}
-                    disabled={aprovando || salvando || uploadando || Boolean(leadSelecionado.aprovado_em)}
-                  >
-                    <SelectTrigger id="lead-consultor-aprovacao" className="h-10 rounded-xl">
-                      <SelectValue placeholder="Selecione o consultor" />
-                    </SelectTrigger>
-                    <SelectContent className="max-h-80">
-                      <SelectItem value="sem_consultor">Sem consultor</SelectItem>
-                      <FuncionarioSelectOptions
-                        funcionarios={funcionariosConsultores.length > 0 ? funcionariosConsultores : funcionarios}
-                        funcionarioAtualId={consultorIdAprovacao}
-                      />
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-foreground-muted">
-                    {obterResumoFuncionario(consultorAprovacao)}
-                  </p>
-                </div>
-              </div>
               {leadSelecionado.aprovado_em && (leadSelecionado.gestor_id || leadSelecionado.consultor_id) ? (
                 <div className="rounded-xl border border-success/25 bg-success/10 px-3 py-2 text-xs text-success">
                   {leadSelecionado.gestor_id ? <p>Gestor: {nomeGestorAprovacao ?? "Não encontrado"}</p> : null}
@@ -424,9 +388,18 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
               <Building2 className="h-4 w-4 text-success" />
               PDV / Loja
             </p>
-            <div className="flex min-h-11 items-center rounded-xl border border-border bg-muted px-3 text-sm font-medium text-foreground">
+            <button
+              type="button"
+              className="flex min-h-11 w-full cursor-pointer items-center rounded-xl border border-border bg-muted px-3 text-left text-sm font-medium text-foreground"
+              onClick={handleAvisoDerivacao}
+              title="Definido automaticamente pelo responsável"
+            >
               {leadSelecionado.pdv?.nome ?? "PDV não informado"}
-            </div>
+            </button>
+            <p className="flex items-center gap-1.5 text-[11px] text-foreground-muted">
+              <Info className="h-3 w-3 shrink-0" />
+              Definido automaticamente pelo responsável
+            </p>
           </div>
         </div>
 
@@ -440,19 +413,77 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
           />
         </div>
 
+        {perfil === "EMPRESA" && (emPreAprovacao || leadSelecionado.aprovado_em) && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label htmlFor="lead-gestor-aprovacao" className="text-xs font-medium text-foreground-muted">Gestor da aprovação</label>
+              <Select
+                value={gestorIdAprovacao ?? "sem_gestor"}
+                onValueChange={(value) => setGestorIdAprovacao(value === "sem_gestor" ? null : value)}
+                disabled={aprovando || salvando || uploadando || Boolean(leadSelecionado.aprovado_em)}
+              >
+                <SelectTrigger id="lead-gestor-aprovacao" className="h-10 rounded-xl">
+                  <SelectValue placeholder="Selecione o gestor" />
+                </SelectTrigger>
+                <SelectContent className="max-h-80">
+                  <SelectItem value="sem_gestor">Sem gestor</SelectItem>
+                  <FuncionarioSelectOptions
+                    funcionarios={funcionariosGerentes.length > 0 ? funcionariosGerentes : funcionarios}
+                    funcionarioAtualId={gestorIdAprovacao}
+                  />
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-foreground-muted">
+                {obterResumoFuncionario(gestorAprovacao)}
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="lead-consultor-aprovacao" className="text-xs font-medium text-foreground-muted">Consultor da aprovação</label>
+              <Select
+                value={consultorIdAprovacao ?? "sem_consultor"}
+                onValueChange={(value) => setConsultorIdAprovacao(value === "sem_consultor" ? null : value)}
+                disabled={aprovando || salvando || uploadando || Boolean(leadSelecionado.aprovado_em)}
+              >
+                <SelectTrigger id="lead-consultor-aprovacao" className="h-10 rounded-xl">
+                  <SelectValue placeholder="Selecione o consultor" />
+                </SelectTrigger>
+                <SelectContent className="max-h-80">
+                  <SelectItem value="sem_consultor">Sem consultor</SelectItem>
+                  <FuncionarioSelectOptions
+                    funcionarios={funcionariosConsultores.length > 0 ? funcionariosConsultores : funcionarios}
+                    funcionarioAtualId={consultorIdAprovacao}
+                  />
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-foreground-muted">
+                {obterResumoFuncionario(consultorAprovacao)}
+              </p>
+            </div>
+          </div>
+        )}
+
         {leadSelecionado.gestores && leadSelecionado.gestores.length > 0 && (
           <div className="mt-3 space-y-2">
             <p className="flex items-center gap-2 text-sm font-medium text-foreground">
               <UserCog className="h-4 w-4 text-success" />
               {leadSelecionado.gestores.length > 1 ? "Gestores" : "Gestor"}
             </p>
-            <div className="flex min-h-11 flex-wrap items-center gap-1 rounded-xl border border-border bg-muted px-3 py-2 text-sm font-medium text-foreground">
+            <button
+              type="button"
+              className="flex min-h-11 w-full cursor-pointer flex-wrap items-center gap-1 rounded-xl border border-border bg-muted px-3 py-2 text-left text-sm font-medium text-foreground"
+              onClick={handleAvisoDerivacao}
+              title="Definido automaticamente pelo responsável"
+            >
               {leadSelecionado.gestores.map((g, i) => (
                 <span key={i} className="inline-flex items-center rounded-lg bg-success/10 px-2 py-0.5 text-xs font-medium text-success">
                   {g.nome}
                 </span>
               ))}
-            </div>
+            </button>
+            <p className="flex items-center gap-1.5 text-[11px] text-foreground-muted">
+              <Info className="h-3 w-3 shrink-0" />
+              Definido automaticamente pelo responsável
+            </p>
           </div>
         )}
 
@@ -493,30 +524,48 @@ export function LeadDetailsTabContent(props: LeadDetailsTabContentProps) {
 
               {modoDocumento === "arquivo" ? (
                 <>
-                  <input
-                    id="lead-documento-aprovacao"
-                    type="file"
-                    aria-label="Documento de aprovação em PDF"
-                    accept="application/pdf"
-                    className="block w-full rounded-xl border-2 border-dashed border-border p-3 text-sm text-foreground-muted"
-                    onChange={(e) => {
-                      const arquivo = e.target.files?.[0];
-                      if (!arquivo) return;
-                      const erroArquivo = validarArquivoDocumentoLead(arquivo);
-                      if (erroArquivo) {
-                        setErroDetalhesLead(erroArquivo);
-                        return;
-                      }
-                      setArquivoSelecionado(arquivo);
-                      setErroDetalhesLead(null);
-                      setTemAlteracoes(true);
-                    }}
-                   />
+                  <label
+                    htmlFor="lead-documento-aprovacao"
+                    className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border p-4 text-center text-sm text-foreground-muted transition-colors hover:border-border/80 hover:bg-muted/50"
+                  >
+                    <input
+                      id="lead-documento-aprovacao"
+                      type="file"
+                      aria-label="Documento de aprovação em PDF"
+                      accept="application/pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        const arquivo = e.target.files?.[0];
+                        if (!arquivo) return;
+                        const erroArquivo = validarArquivoDocumentoLead(arquivo);
+                        if (erroArquivo) {
+                          setErroDetalhesLead(erroArquivo);
+                          return;
+                        }
+                        setArquivoSelecionado(arquivo);
+                        setErroDetalhesLead(null);
+                        setTemAlteracoes(true);
+                      }}
+                    />
+                    <FileText className="h-6 w-6 shrink-0 text-foreground-disabled" />
+                    <span className="font-medium text-foreground">Escolher arquivo PDF</span>
+                    <span className="text-xs text-foreground-muted">Tamanho máximo 10 MB</span>
+                  </label>
                   {arquivoSelecionado ? (
-                    <div className="rounded-xl border border-border bg-muted px-3 py-2 text-xs text-foreground-muted">
-                      <p className="font-medium text-foreground">Arquivo pronto para envio</p>
-                      <p className="mt-1 truncate">{arquivoSelecionado.name}</p>
-                      <p>{tamanhoArquivoSelecionado}</p>
+                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-xs text-foreground-muted">
+                      <p className="max-w-[420px] truncate font-medium text-foreground">{arquivoSelecionado.name}</p>
+                      <span>{tamanhoArquivoSelecionado}</span>
+                      <button
+                        type="button"
+                        aria-label="Remover arquivo selecionado"
+                        className="ml-auto inline-flex h-6 w-6 items-center justify-center rounded-full text-foreground-muted transition-colors hover:bg-muted hover:text-destructive"
+                        onClick={() => {
+                          setArquivoSelecionado(null);
+                          setErroDetalhesLead(null);
+                        }}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   ) : null}
                     <ActionButton

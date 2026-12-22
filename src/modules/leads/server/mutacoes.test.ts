@@ -148,11 +148,14 @@ describe("mutações de lead no núcleo", () => {
     }));
   });
 
-  it("aceita somente URLs de uploads PDF com UUID", () => {
+  it("aceita caminho local /uploads (UUID novo ou legado) e links http(s) .pdf; rejeita demais casos", () => {
     const uuid = "550e8400-e29b-41d4-a716-446655440000";
     for (const url of [
       `/uploads/${uuid}.pdf`,
-      `https://crm.exemplo.com/uploads/${uuid}.pdf`,
+      "/uploads/1717000000000-8s3k2jxs9.pdf",
+      "https://crm.exemplo.com/uploads/documento.pdf",
+      "https://exemplo.com/doc.pdf",
+      "http://exemplo.com/doc.pdf",
       null,
     ]) {
       expect(esquemaAtualizarLead.safeParse({ documento_aprovacao_url: url }).success).toBe(true);
@@ -162,9 +165,11 @@ describe("mutações de lead no núcleo", () => {
       "/",
       "/documentos/aprovacao.pdf",
       `/uploads/${uuid}.png`,
-      "/uploads/arquivo.pdf",
-      "https://exemplo.com/doc.pdf",
-      `https://exemplo.com/uploads/arquivo.pdf`,
+      "/uploads/../escrita.pdf",
+      "/uploads/arquivo",
+      "https://exemplo.com/doc.png",
+      "ftp://exemplo.com/doc.pdf",
+      "documento.pdf",
     ]) {
       expect(esquemaAtualizarLead.safeParse({ documento_aprovacao_url: url }).success).toBe(false);
     }

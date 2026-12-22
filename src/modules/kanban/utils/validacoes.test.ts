@@ -73,12 +73,29 @@ describe("validarTelefoneLead", () => {
 });
 
 describe("validarDocumentoLeadUrl", () => {
-  it("aceita url https valida", () => {
+  it("aceita link https/http terminando em .pdf", () => {
     expect(validarDocumentoLeadUrl("https://exemplo.com/doc.pdf")).toBeNull();
+    expect(validarDocumentoLeadUrl("http://exemplo.com/doc.pdf")).toBeNull();
+  });
+
+  it("aceita caminho local /uploads/<nome>.pdf (uuid novo e legado)", () => {
+    expect(validarDocumentoLeadUrl("/uploads/550e8400-e29b-41d4-a716-446655440000.pdf")).toBeNull();
+    expect(validarDocumentoLeadUrl("/uploads/1717000000000-8s3k2jxs9.pdf")).toBeNull();
+  });
+
+  it("nao sinaliza erro com campo vazio (estado de digitacao)", () => {
+    expect(validarDocumentoLeadUrl("")).toBeNull();
   });
 
   it("rejeita protocolo invalido", () => {
-    expect(validarDocumentoLeadUrl("ftp://exemplo.com/doc.pdf")).toBe("Informe uma URL valida ou envie um arquivo PDF.");
+    expect(validarDocumentoLeadUrl("ftp://exemplo.com/doc.pdf")).toBe("URL do documento invalida.");
+  });
+
+  it("rejeita png, sem extensao e path traversal", () => {
+    expect(validarDocumentoLeadUrl("https://exemplo.com/doc.png")).toBe("URL do documento invalida.");
+    expect(validarDocumentoLeadUrl("/uploads/arquivo")).toBe("URL do documento invalida.");
+    expect(validarDocumentoLeadUrl("/uploads/../x.pdf")).toBe("URL do documento invalida.");
+    expect(validarDocumentoLeadUrl("documento.pdf")).toBe("URL do documento invalida.");
   });
 });
 

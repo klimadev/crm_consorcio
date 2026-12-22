@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { writeFile, mkdir } from "fs/promises";
 import { existsSync } from "fs";
+import { randomUUID } from "crypto";
 import path from "path";
 import { withSessao } from "@/lib/api/route-guards";
 import { ok, badRequest, serverError } from "@/lib/api/http";
@@ -31,7 +32,7 @@ export async function POST(request: NextRequest) {
       }
 
       const extensao = ".pdf";
-      const nomeArquivo = `${Date.now()}-${Math.random().toString(36).substring(7)}${extensao}`;
+      const nomeArquivo = `${randomUUID()}${extensao}`;
       const caminhoCompleto = path.join(uploadsDir, nomeArquivo);
 
       const buffer = Buffer.from(await arquivo.arrayBuffer());

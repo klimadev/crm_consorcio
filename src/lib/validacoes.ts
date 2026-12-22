@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizarTextoParaBusca } from "@/lib/busca";
 import { normalizarTelefoneParaWhatsapp } from "@/lib/phone";
 import { parseHorarioTexto, MENSAGENS_ERRO } from "@/lib/parse-horario-texto";
 
@@ -266,12 +267,11 @@ export const esquemaAtualizarLead = z
       .trim()
       .refine(
         (valor) => {
-          const caminhoUpload = /^\/uploads\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.pdf$/i;
+          const caminhoUpload = /^\/uploads\/[A-Za-z0-9_-]+\.pdf$/i;
           if (caminhoUpload.test(valor)) return true;
           try {
             const url = new URL(valor);
-            return (url.protocol === "https:" || url.protocol === "http:") &&
-              caminhoUpload.test(url.pathname) && !url.search && !url.hash;
+            return (url.protocol === "https:" || url.protocol === "http:") && url.pathname.toLowerCase().endsWith(".pdf");
           } catch {
             return false;
           }
@@ -280,7 +280,7 @@ export const esquemaAtualizarLead = z
       )
       .nullable()
       .optional()
-      .describe("URL do PDF de aprovação armazenado em /uploads."),
+      .describe("URL do PDF de aprovação: caminho local /uploads/<nome>.pdf ou link http(s) terminando em .pdf."),
     id_funcionario: z.string().min(1, "Funcionario invalido.").optional().describe("UUID do funcionário responsável."),
     data_venda: z
       .string()
@@ -623,6 +623,7 @@ export const esquemaListarRecebimentos = z.object({
   id_pdv: z.string().min(1, "PDV invalido.").optional().describe("Restringe a um PDV."),
   id_funcionario: z.string().min(1, "Funcionario invalido.").optional().describe("Restringe a um funcionário."),
   aba: z.enum(["a_vencer", "em_atraso", "inadimplencia"]).optional().describe("Aba de cobranca; ausente preserva o comportamento atual."),
+  situacao: z.enum(["em_dia", "em_atraso"]).optional().describe("Situacao global do cliente no plano; combinavel com aba e numero_parcela."),
   mes_referencia: z.string().trim().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mes de referencia invalido. Use YYYY-MM.").optional().describe("Competencia de vencimento em YYYY-MM."),
   aging: z.enum(["1_30", "31_60", "61_mais"]).optional().describe("Envelhecimento de atraso; apenas aba em_atraso."),
   numero_parcela: z.coerce.number().int().min(2, "Parcela minima P2.").max(12, "Parcela maxima P12.").optional().describe("Recorte por parcela do plano (P2 a P12)."),
@@ -632,7 +633,7 @@ export const esquemaListarRecebimentos = z.object({
   limite: z.coerce.number().int().min(1, "Limite deve ser maior ou igual a 1.").max(100, "Limite no maximo 100.").optional().describe("Alias de por_pagina usado na paginação MCP/Lab (pagina/limite)."),
 }).strict();
 
-export const CARGOS_EQUIPE = ["COLABORADOR", "GERENTE", "ADMINISTRADOR"] as const;
+export const CARGOS_EQUIPE = ["COLABORADOR", "GERENTE", "ADMINISTRADOR", "ADMINISTRADOR_FINANCEIRO"] as const;
 export const TIPOS_META = ["PDV"] as const;
 export const TIPOS_META_VALOR = ["VALOR", "VOLUME"] as const;
 export const PERIODOS_META = ["SEMANAL", "MENSAIS", "TRIMESTRAL", "ANUAL", "PERSONALIZADO"] as const;
@@ -826,7 +827,7 @@ export const schemaAcaoLoteFuncionarios = z.object({
 export type AcaoLoteFuncionarios = z.infer<typeof schemaAcaoLoteFuncionarios>;
 
 export function normalizarBuscaFuncionarios(valor?: string) {
-  return valor?.trim().toLowerCase() ?? "";
+  return normalizarTextoParaBusca(valor ?? "");
 }
 
 export function mensagemErroValidacao(erro: z.ZodError) {

@@ -6,7 +6,7 @@ export const MENSAGENS_KANBAN = {
   erro: {
     generico: "Nao foi possivel concluir a operacao. Tente novamente.",
     excluirLead: "Nao foi possivel excluir o lead. Tente novamente.",
-    urlDocumentoInvalida: "Informe uma URL valida ou envie um arquivo PDF.",
+    urlDocumentoInvalida: "URL do documento invalida.",
     aprovarLead: "Erro ao aprovar lead.",
   },
   loading: {
@@ -29,7 +29,7 @@ export const MENSAGENS_KANBAN = {
   placeholders: {
     nomeLead: "este lead",
     busca: "Buscar lead",
-    urlDocumento: "https://exemplo.com/documento.pdf",
+    urlDocumento: "Cole um link https válido terminando em .pdf",
   },
 } as const;
 

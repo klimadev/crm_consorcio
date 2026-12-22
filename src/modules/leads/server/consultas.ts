@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { whereLeadsPorPerfil } from "@/lib/permissoes";
+import { correspondeBusca, normalizarTextoParaBusca } from "@/lib/busca";
 import { analisarLeads } from "@/lib/analise-inteligente/engine";
 import { sessaoDoContexto } from "@/lib/contexto-operacao";
 import type { CasoDeUso } from "@/lib/dominio";
@@ -57,10 +58,21 @@ export const listarLeads: CasoDeUso<unknown, unknown> = {
     // Filtros de leitura do agente/web: só estreitam o escopo do titular (whereLeadsPorPerfil).
     const filtros: Record<string, unknown> = {};
     if (typeof args.busca === "string" && args.busca.trim()) {
-      const termo = `%${args.busca.trim()}%`;
-      filtros.OR = [{ nome: { contains: termo } }, { telefone: { contains: termo } }];
-      // OR já é usado pelo escopo COLABORADOR: combina como AND(escopo, busca)
-      where = { AND: [where, filtros] as never };
+      const termoNormalizado = normalizarTextoParaBusca(args.busca);
+      // Casamento sem acento nos dois lados: 'joao' casa 'João' armazenado.
+      // Query minima escopada: apenas ids e campos de busca dentro do escopo do titular.
+      const candidatos = await prisma.lead.findMany({
+        where: whereLeads,
+        select: { id: true, nome: true, telefone: true },
+      });
+      const idsBusca = candidatos
+        .filter(
+          (lead) =>
+            correspondeBusca(lead.nome, termoNormalizado) ||
+            correspondeBusca(lead.telefone, termoNormalizado),
+        )
+        .map((lead) => lead.id);
+      filtros.id = { in: idsBusca };
     }
     if (typeof args.id_funcionario === "string" && args.id_funcionario) filtros.id_funcionario = args.id_funcionario;
     if (typeof args.id_estagio === "string" && args.id_estagio) filtros.id_estagio = args.id_estagio;

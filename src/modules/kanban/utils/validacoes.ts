@@ -47,16 +47,19 @@ export function validarDocumentoLeadUrl(url: string): string | null {
 
   if (!urlNormalizada) return null;
 
+  const caminhoUpload = /^\/uploads\/[A-Za-z0-9_-]+\.pdf$/i;
+  if (caminhoUpload.test(urlNormalizada)) return null;
+
   try {
     const urlValidada = new URL(urlNormalizada);
-    if (!["http:", "https:"].includes(urlValidada.protocol)) {
-      return "Informe uma URL valida ou envie um arquivo PDF.";
+    if ((urlValidada.protocol === "https:" || urlValidada.protocol === "http:") && urlValidada.pathname.toLowerCase().endsWith(".pdf")) {
+      return null;
     }
-
-    return null;
   } catch {
-    return "Informe uma URL valida ou envie um arquivo PDF.";
+    // cai na mensagem de erro abaixo
   }
+
+  return "URL do documento invalida.";
 }
 
 export function validarArquivoDocumentoLead(arquivo: File): string | null {

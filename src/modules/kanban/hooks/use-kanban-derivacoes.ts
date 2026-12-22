@@ -11,6 +11,7 @@ import type {
   ResumoOperacionalKanban,
 } from "../types";
 import { getGravidadePendencia } from "./use-pendencias-globais";
+import { correspondeBusca, normalizarTextoParaBusca } from "@/lib/busca";
 
 export const DIAS_PARADO_KANBAN = 3;
 
@@ -179,12 +180,8 @@ export function useKanbanDerivacoes({
       if (!leadPassaFiltros(pendenciaInfo, filtrosAtivos, lead)) continue;
 
       if (busca) {
-        const buscaLower = busca.toLowerCase();
-        const nomeLead = typeof lead.nome === "string" ? lead.nome : "";
-        const telefoneLead = typeof lead.telefone === "string" ? lead.telefone : "";
-        const matchesNome = nomeLead.toLowerCase().includes(buscaLower);
-        const matchesTelefone = telefoneLead.includes(busca);
-        if (!matchesNome && !matchesTelefone) continue;
+        const termo = normalizarTextoParaBusca(busca);
+        if (!correspondeBusca(lead.nome, termo) && !correspondeBusca(lead.telefone, termo)) continue;
       }
 
       mapa[lead.id_estagio].push(lead);
