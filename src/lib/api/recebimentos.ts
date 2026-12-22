@@ -101,6 +101,8 @@ export type FiltrosRecebimentos = {
   id_pdv?: string;
   id_funcionario?: string;
   aba?: AbaCobranca;
+  /** Situação global do cliente no plano: em atraso (alguma vencida P2-P12 aberta) ou em dia (nenhuma). Combinável com aba/numero_parcela. */
+  situacao?: "em_dia" | "em_atraso";
   mes_referencia?: string;
   aging?: "1_30" | "31_60" | "61_mais";
   numero_parcela?: number;

@@ -355,3 +355,47 @@ describe("classificarCobranca - inadimplencia", () => {
     expect((r.itens as ParcelaCobranca[]).map((i) => i.numero_parcela)).toEqual([2]);
   });
 });
+
+describe("classificarCobranca - situacao", () => {
+  // lead-1 em atraso (P3 vencida); lead-2 em dia (só P3 a vencer).
+  const base = [
+    parcela(3, ONTE, "AGUARDANDO", { id_lead: "lead-1", id_parcela: "p3-atraso" }),
+    parcela(4, AMANHA, "AGUARDANDO", { id_lead: "lead-1", id_parcela: "p4-atraso" }),
+    parcela(3, AMANHA, "AGUARDANDO", { id_lead: "lead-2", id_parcela: "p3-dia", nome: "Em Dia" }),
+  ];
+
+  it("situacao em_dia + aba a_vencer + numero 3: só a P3 de quem está em dia", () => {
+    const r = classificarCobranca(base, { aba: "a_vencer", situacao: "em_dia", numero_parcela: 3 }, HOJE);
+    const itens = r.itens as ParcelaCobranca[];
+    expect(itens).toHaveLength(1);
+    expect(itens[0].id_lead).toBe("lead-2");
+    expect(itens[0].numero_parcela).toBe(3);
+    // Contadores ignoram a situacao (mas respeitam numero_parcela): sem o
+    // filtro de situacao, a P3 a vencer seria 1 (só a do lead-2; a P3 do
+    // lead-1 está vencida). Com situacao a lista continua 1 por outro motivo.
+    expect(r.contadores.a_vencer).toBe(1);
+  });
+
+  it("situacao em_atraso + aba a_vencer: só parcelas futuras de quem tem vencida", () => {
+    const r = classificarCobranca(base, { aba: "a_vencer", situacao: "em_atraso" }, HOJE);
+    const itens = r.itens as ParcelaCobranca[];
+    expect(itens).toHaveLength(1);
+    expect(itens[0].id_lead).toBe("lead-1");
+    expect(itens[0].numero_parcela).toBe(4);
+    // Sem situacao seriam 2 a vencer (P4 do lead-1 + P3 do lead-2): o
+    // contador ignora a situacao e continua contando as duas.
+    expect(r.contadores.a_vencer).toBe(2);
+  });
+
+  it("situacao em_dia + aba em_atraso: vazio (quem está em dia não tem vencida)", () => {
+    const r = classificarCobranca(base, { aba: "em_atraso", situacao: "em_dia" }, HOJE);
+    expect(r.itens).toHaveLength(0);
+    expect(r.contadores.em_atraso).toBe(1);
+  });
+
+  it("sem situacao: comportamento atual preservado", () => {
+    const r = classificarCobranca(base, { aba: "a_vencer", numero_parcela: 3 }, HOJE);
+    expect(r.itens).toHaveLength(1);
+    expect((r.itens as ParcelaCobranca[])[0].id_lead).toBe("lead-2");
+  });
+});

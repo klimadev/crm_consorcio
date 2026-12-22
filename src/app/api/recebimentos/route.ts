@@ -6,7 +6,7 @@ import { contextoWebDaSessao } from "@/lib/contexto-operacao";
 import { responderResultado } from "@/lib/api/resultado-operacao";
 import { obterRecebimentos } from "@/modules/financeiro/server";
 export async function GET(request: NextRequest) {
-  return withPerfis(request, ["EMPRESA"], async ({ sessao }) => {
+  return withPerfis(request, ["EMPRESA", "ADMINISTRADOR_FINANCEIRO"], async ({ sessao }) => {
     const validacao = validateQuery(
       esquemaListarRecebimentos,
       Object.fromEntries(new URL(request.url).searchParams.entries()),

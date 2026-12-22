@@ -1,5 +1,8 @@
 import type { PrismaClient } from "@prisma/client";
 
+import { normalizarTextoParaBusca } from "@/lib/busca";
+import { semAcentoSql } from "@/lib/busca-sql";
+
 // Consultas agregadas da tela de recebimentos em SQL puro.
 //
 // Por quê raw: o SQLite responde cada aggregate/groupBy com um scan completo
@@ -29,6 +32,7 @@ export type FiltrosAgregacao = {
   busca: string;
   idFuncionario: string | null;
   idPdv: string | null;
+  numeroParcela: number | null;
 };
 
 // Shape compatível com GrupoCarteira (montarCarteira) por tipagem estrutural.
@@ -110,9 +114,23 @@ function montarWhere(filtros: FiltrosAgregacao, incluirBusca: boolean, indiceIni
   if (filtros.idPdv) {
     clausulas.push(`f.id_pdv = ${proximo(filtros.idPdv)}`);
   }
+  if (filtros.numeroParcela != null) {
+    clausulas.push(`p.numero_parcela = ${proximo(filtros.numeroParcela)}`);
+  }
   if (incluirBusca && filtros.busca) {
-    const partes = [`%${filtros.busca}%`, `%${filtros.busca}%`, `%${filtros.busca}%`, `%${filtros.busca}%`].map(proximo);
-    clausulas.push(`(l.nome LIKE ${partes[0]} OR l.telefone LIKE ${partes[1]} OR f.nome LIKE ${partes[2]} OR pdv.nome LIKE ${partes[3]})`);
+    // Busca sem acento: a coluna passa por semAcentoSql (LOWER + REPLACE) e o
+    // termo por normalizarTextoParaBusca — "joao" casa "João" nos nomes.
+    // Telefone mantém LIKE simples (só dígitos/caixa, sem acento envolvido).
+    const termo = `%${normalizarTextoParaBusca(filtros.busca)}%`;
+    const nomeSemAcento = (coluna: string): string => {
+      const fragmento = semAcentoSql(coluna);
+      const valores: unknown[] = fragmento.values;
+      let i = 0;
+      return fragmento.sql.replace(/\?/g, () => proximo(valores[i++] ?? null));
+    };
+    clausulas.push(
+      `(${nomeSemAcento("l.nome")} LIKE ${proximo(termo)} OR l.telefone LIKE ${proximo(termo)} OR ${nomeSemAcento("f.nome")} LIKE ${proximo(termo)} OR ${nomeSemAcento("v.nome")} LIKE ${proximo(termo)})`,
+    );
   }
 
   const precisaJoin = Boolean(filtros.busca || filtros.idFuncionario || filtros.idPdv);
@@ -121,7 +139,7 @@ function montarWhere(filtros: FiltrosAgregacao, incluirBusca: boolean, indiceIni
   const joins = precisaJoin
     ? ' LEFT JOIN "Lead" l ON l.id = p.id_lead' +
       ' LEFT JOIN "Funcionario" f ON f.id = l.id_funcionario' +
-      ' LEFT JOIN "Pdv" pdv ON pdv.id = f.id_pdv'
+      ' LEFT JOIN "Pdv" v ON v.id = f.id_pdv'
     : "";
 
   return { where: clausulas.join(" AND "), params, proximoIndice: indice, joins };

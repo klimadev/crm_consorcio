@@ -3,6 +3,14 @@
 import { useMemo, useState } from "react";
 import { Loader2, MessageCircle, Phone, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { InlineStatusAlert } from "@/components/shared/inline-status-alert";
 import { cn, formataData, formataMoeda } from "@/lib/utils";
@@ -14,7 +22,8 @@ import {
   TODAS_AS_PARCELAS,
   diasAtrasoDe,
   useCobrancaSimples,
-  type ChipFiltro,
+  type SituacaoFiltro,
+  type TempoFiltro,
   type UseCobrancaSimplesReturn,
 } from "./hooks/use-cobranca-simples";
 
@@ -57,6 +66,83 @@ function Avatar({ nome, seed, grande = false }: { nome: string; seed: string; gr
 
 function rotuloEscopo(vm: UseCobrancaSimplesReturn): string {
   return vm.recorte === "todas" ? "P2 a P12" : `só a P${vm.recorte}`;
+}
+
+function hojeLocalISO(): string {
+  const hoje = new Date();
+  const ano = hoje.getFullYear();
+  const mes = String(hoje.getMonth() + 1).padStart(2, "0");
+  const dia = String(hoje.getDate()).padStart(2, "0");
+  return `${ano}-${mes}-${dia}`;
+}
+
+function DialogConfirmarRecebimento({
+  parcela,
+  clienteNome,
+  vm,
+  onFechar,
+}: {
+  parcela: Parcela | null;
+  clienteNome?: string;
+  vm: UseCobrancaSimplesReturn;
+  onFechar: () => void;
+}) {
+  const [dataRecebimento, setDataRecebimento] = useState(hojeLocalISO());
+  const aberta = parcela !== null;
+  const pagando = parcela !== null && vm.pagandoId === parcela.id;
+
+  return (
+    <Dialog
+      open={aberta}
+      onOpenChange={(aberto) => {
+        if (!aberto) onFechar();
+      }}
+    >
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>
+            Receber P{parcela?.numero_parcela}
+            {clienteNome ? ` · ${clienteNome}` : ""}
+          </DialogTitle>
+          <DialogDescription>
+            Valor {parcela ? formataMoeda(parcela.valor) : ""} · confirme a data do recebimento.
+            {parcela && parcela.status === "AGUARDANDO" && parcela.data_vencimento > dataRecebimento
+              ? ` Esta parcela vence em ${formataData(parcela.data_vencimento)}: será registrada como paga antecipada.`
+              : ""}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-1.5">
+          <label htmlFor="data-recebimento" className="text-xs font-semibold text-foreground">
+            Data do recebimento
+          </label>
+          <Input
+            id="data-recebimento"
+            type="date"
+            value={dataRecebimento}
+            onChange={(evento) => setDataRecebimento(evento.target.value)}
+            className="min-h-11"
+          />
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onFechar} disabled={pagando}>
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            disabled={!parcela || !dataRecebimento || pagando}
+            onClick={() => {
+              if (!parcela) return;
+              vm.pagar(parcela, dataRecebimento);
+              onFechar();
+            }}
+          >
+            {pagando ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+            Confirmar recebimento
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function maiorAtrasoDe(parcelas: Parcela[]): number {
@@ -220,6 +306,7 @@ function FichaCliente({ vm }: { vm: UseCobrancaSimplesReturn }) {
   const fila = vm.clientes;
   const indice = fila.findIndex((c) => c.id_lead === cliente?.id_lead);
   const [verTodas, setVerTodas] = useState(false);
+  const [parcelaConfirmacao, setParcelaConfirmacao] = useState<Parcela | null>(null);
 
   if (!cliente) {
     return (
@@ -355,18 +442,32 @@ function FichaCliente({ vm }: { vm: UseCobrancaSimplesReturn }) {
                         ? `vencida há ${dias} dia${dias > 1 ? "s" : ""}`
                         : info.rotulo}
                     </span>
-                    {parcela.status === "ATRASADA" && noEscopo ? (
+                    {(parcela.status === "ATRASADA" || parcela.status === "AGUARDANDO") && noEscopo ? (
                       <Button
                         size="sm"
                         variant="ghost"
                         className="text-success hover:text-success"
                         disabled={vm.pagandoId === parcela.id}
-                        onClick={() => vm.pagar(parcela)}
+                        onClick={() => setParcelaConfirmacao(parcela)}
                       >
                         {vm.pagandoId === parcela.id ? (
                           <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                         ) : null}
                         Receber
+                      </Button>
+                    ) : null}
+                    {parcela.status === "PAGA" && noEscopo ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive hover:text-destructive"
+                        disabled={vm.pagandoId === parcela.id}
+                        onClick={() => void vm.desfazerPagamento(parcela.id)}
+                      >
+                        {vm.pagandoId === parcela.id ? (
+                          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                        ) : null}
+                        Desfazer pagamento
                       </Button>
                     ) : null}
                   </div>
@@ -376,11 +477,18 @@ function FichaCliente({ vm }: { vm: UseCobrancaSimplesReturn }) {
           </ul>
         )}
       </div>
+      <DialogConfirmarRecebimento
+        parcela={parcelaConfirmacao}
+        clienteNome={cliente.nome}
+        vm={vm}
+        onFechar={() => setParcelaConfirmacao(null)}
+      />
     </div>
   );
 }
 
 function ModoFoco({ vm }: { vm: UseCobrancaSimplesReturn }) {
+  const [parcelaConfirmacao, setParcelaConfirmacao] = useState<Parcela | null>(null);
   const cliente = vm.filaFoco[vm.indiceFoco] as ClienteCarteira | undefined;
   if (!vm.focoAberto || !cliente) return null;
 
@@ -464,7 +572,7 @@ function ModoFoco({ vm }: { vm: UseCobrancaSimplesReturn }) {
               <Button
                 className="w-full"
                 disabled={vm.pagandoId === primeira.id}
-                onClick={() => vm.pagar(primeira)}
+                onClick={() => setParcelaConfirmacao(primeira)}
               >
                 {vm.pagandoId === primeira.id ? (
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -503,14 +611,26 @@ function ModoFoco({ vm }: { vm: UseCobrancaSimplesReturn }) {
           </div>
         </div>
       </div>
+      <DialogConfirmarRecebimento
+        parcela={parcelaConfirmacao}
+        clienteNome={cliente.nome}
+        vm={vm}
+        onFechar={() => setParcelaConfirmacao(null)}
+      />
     </dialog>
   );
 }
 
-const CHIPS: Array<{ valor: ChipFiltro; rotulo: string }> = [
+const CHIPS_SITUACAO: Array<{ valor: SituacaoFiltro; rotulo: string }> = [
   { valor: "todos", rotulo: "Todos devendo" },
+  { valor: "em_atraso", rotulo: "Em atraso" },
+  { valor: "em_dia", rotulo: "Em dia" },
+];
+
+const CHIPS_TEMPO: Array<{ valor: TempoFiltro; rotulo: string }> = [
+  { valor: "qualquer", rotulo: "Qualquer tempo" },
   { valor: "atraso_longo", rotulo: "Devendo há muito tempo" },
-  { valor: "em_dia_proximo", rotulo: "Em dia / a vencer" },
+  { valor: "a_vencer_proximo", rotulo: "A vencer nos próximos 7 dias" },
 ];
 
 export function ModuloRecebimentos() {
@@ -612,16 +732,16 @@ export function ModuloRecebimentos() {
             className="pl-9"
           />
         </div>
-        <div className="flex gap-1.5" role="group" aria-label="Filtrar clientes">
-          {CHIPS.map((chip) => (
+        <div className="flex gap-1.5" role="group" aria-label="Filtrar por situação do cliente">
+          {CHIPS_SITUACAO.map((chip) => (
             <button
               key={chip.valor}
               type="button"
-              aria-pressed={vm.chip === chip.valor}
-              onClick={() => vm.setChip(chip.valor)}
+              aria-pressed={vm.situacao === chip.valor}
+              onClick={() => vm.setSituacao(chip.valor)}
               className={cn(
                 "shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-semibold",
-                vm.chip === chip.valor
+                vm.situacao === chip.valor
                   ? "border-info bg-info text-info-foreground"
                   : "border-border-strong hover:border-success hover:text-success",
               )}
@@ -630,20 +750,30 @@ export function ModuloRecebimentos() {
             </button>
           ))}
         </div>
-        <div className="ml-auto flex gap-1.5">
-          <Button size="sm" variant="outline" onClick={vm.desfazer} disabled={!vm.podeDesfazer}>
-            Desfazer
-          </Button>
-          <Button size="sm" variant="outline" onClick={vm.refazer} disabled={!vm.podeRefazer}>
-            Refazer
-          </Button>
+        <div className="flex gap-1.5" role="group" aria-label="Filtrar por tempo">
+          {CHIPS_TEMPO.map((chip) => (
+            <button
+              key={chip.valor}
+              type="button"
+              aria-pressed={vm.tempo === chip.valor}
+              onClick={() => vm.setTempo(chip.valor)}
+              className={cn(
+                "shrink-0 rounded-full border px-3 py-1.5 text-[13px] font-semibold",
+                vm.tempo === chip.valor
+                  ? "border-info bg-info text-info-foreground"
+                  : "border-border-strong hover:border-success hover:text-success",
+              )}
+            >
+              {chip.rotulo}
+            </button>
+          ))}
         </div>
       </div>
 
       <InlineStatusAlert variant="error" message={vm.erro} />
 
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(320px,5fr)_minmax(0,7fr)]">
-        <section aria-label="Clientes devendo" className="flex min-h-0 flex-col rounded-2xl border border-border bg-background-elevated">
+        <section aria-label="Clientes devendo" className="flex max-h-[85dvh] min-h-0 flex-col rounded-2xl border border-border bg-background-elevated">
           <div className="border-b border-border px-4 py-3">
             <h2 className="font-bold">Clientes devendo ({vm.clientes.length})</h2>
             <p className="text-xs text-foreground-muted">Maior dívida primeiro · toque para abrir a ficha</p>
@@ -676,7 +806,7 @@ export function ModuloRecebimentos() {
           </div>
         </section>
 
-        <aside aria-label="Ficha do cliente" className="hidden min-h-0 rounded-2xl border border-border bg-background-elevated lg:block">
+        <aside aria-label="Ficha do cliente" className="hidden max-h-[85dvh] min-h-0 overflow-hidden rounded-2xl border border-border bg-background-elevated lg:block">
           <FichaCliente vm={vm} />
         </aside>
       </div>

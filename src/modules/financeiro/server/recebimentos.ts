@@ -18,8 +18,35 @@ import {
   type FiltrosAgregacao,
 } from "@/lib/financeiro/consultas-recebimentos";
 import { metadadosPaginacao, paginacaoSolicitada } from "@/lib/mcp/paginacao";
+import { correspondeBusca, normalizarTextoParaBusca } from "@/lib/busca";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
+
+// Dias de leads que casam com a busca sem acento/caixa (nome, telefone,
+// funcionário e PDV), escopados pela empresa. Usado no churn, onde o filtro
+// não vai para o SQL agregado; `[]` significa "buscou e nada casou".
+async function resolverIdsLeadsPorBusca(empresaId: string, busca: string): Promise<string[]> {
+  const termoNormalizado = normalizarTextoParaBusca(busca);
+  if (!termoNormalizado) return [];
+  const leads = await prisma.lead.findMany({
+    where: { id_empresa: empresaId },
+    select: {
+      id: true,
+      nome: true,
+      telefone: true,
+      funcionario: { select: { nome: true, pdv: { select: { nome: true } } } },
+    },
+  });
+  return leads
+    .filter(
+      (lead) =>
+        correspondeBusca(lead.nome, termoNormalizado) ||
+        correspondeBusca(lead.telefone, termoNormalizado) ||
+        correspondeBusca(lead.funcionario?.nome, termoNormalizado) ||
+        correspondeBusca(lead.funcionario?.pdv?.nome, termoNormalizado),
+    )
+    .map((lead) => lead.id);
+}
 
 function obterPeriodoComparativo(dataInicial?: string, dataFinal?: string) {
   if (!dataInicial || !dataFinal) return null;
@@ -36,7 +63,7 @@ export async function obterRecebimentos(
   contexto: ContextoOperacao,
   entrada: FiltrosRecebimentos,
 ): Promise<ResultadoOperacao<RecebimentosResposta>> {
-  if (contexto.perfil !== "EMPRESA") return { ok: false, codigo: "SEM_PERMISSAO", erro: "Sem permissão." };
+  if (contexto.perfil !== "EMPRESA" && contexto.perfil !== "ADMINISTRADOR_FINANCEIRO") return { ok: false, codigo: "SEM_PERMISSAO", erro: "Sem permissão." };
   const validacao = esquemaListarRecebimentos.safeParse(entrada);
   if (!validacao.success) return { ok: false, codigo: "VALIDACAO", erro: "Parâmetros de busca inválidos." };
   const faixaPeriodo = resolverFaixaPeriodo({
@@ -64,6 +91,7 @@ export async function obterRecebimentos(
     filtros.data_final ?? "",
     filtros.id_funcionario ?? "",
     filtros.id_pdv ?? "",
+    String(filtros.numero_parcela ?? ""),
     ...(filtros.aba
       ? [
           filtros.aba,
@@ -89,7 +117,11 @@ export async function obterRecebimentos(
     busca: filtros.busca?.trim() ?? "",
     idFuncionario: filtros.id_funcionario ?? null,
     idPdv: filtros.id_pdv ?? null,
+    numeroParcela: filtros.numero_parcela ?? null,
   };
+  const idsLeadsPorBusca = filtrosAgregacao.busca
+    ? await resolverIdsLeadsPorBusca(contexto.id_empresa, filtrosAgregacao.busca)
+    : null;
   const limiteVencimento7Dias = new Date(hoje.getTime() + 8 * DIA_MS);
   const periodoComparativo = obterPeriodoComparativo(filtros.data_inicial, filtros.data_final);
   const limitesPeriodo = {
@@ -110,33 +142,15 @@ export async function obterRecebimentos(
           },
         }
       : {}),
-    ...(filtrosAgregacao.busca
-      ? {
-          AND: [{
-            lead: {
-              OR: [
-                { nome: { contains: filtrosAgregacao.busca } },
-                { telefone: { contains: filtrosAgregacao.busca } },
-                { funcionario: { nome: { contains: filtrosAgregacao.busca } } },
-                { funcionario: { pdv: { nome: { contains: filtrosAgregacao.busca } } } },
-              ],
-            },
-          }],
-        }
+    ...(idsLeadsPorBusca && idsLeadsPorBusca.length > 0
+      ? { id_lead: { in: idsLeadsPorBusca } }
       : {}),
   };
 
-  const [resumoAgg, buckets, carteiraAgregada, gruposChurn, gruposPagasPlano, funcionariosOpcoes, totalRecebidoPeriodoAnterior, recebidosPorFuncionario] = await Promise.all([
+  const [resumoAgg, buckets, carteiraAgregada, gruposPagasPlano, funcionariosOpcoes, totalRecebidoPeriodoAnterior, recebidosPorFuncionario] = await Promise.all([
     consultarResumoAgregado(prisma, filtrosAgregacao, { hoje, limiteVencendo7Dias: limiteVencimento7Dias }),
     consultarBucketsMensais(prisma, filtrosAgregacao),
     consultarCarteiraPorLead(prisma, filtrosAgregacao, { hoje }),
-    prisma.parcela.groupBy({
-      by: ["numero_parcela"],
-      where: whereChurn,
-      orderBy: { numero_parcela: "asc" },
-      _count: { _all: true },
-      _sum: { valor: true },
-    }),
     prisma.parcela.groupBy({
       by: ["id_lead"],
       where: { id_empresa: contexto.id_empresa, status: "PAGA" },
@@ -161,11 +175,23 @@ export async function obterRecebimentos(
       idPdv: filtros.id_pdv ?? null,
     }),
   ]);
+  // Busca preenchida e nada casou -> churn vazio, sem `in: []` no Prisma.
+  const gruposChurn =
+    idsLeadsPorBusca && idsLeadsPorBusca.length === 0
+      ? []
+      : await prisma.parcela.groupBy({
+          by: ["numero_parcela"],
+          where: whereChurn,
+          orderBy: { numero_parcela: "asc" },
+          _count: { _all: true },
+          _sum: { valor: true },
+        });
   let cobranca: CobrancaRecebimentos | undefined;
   if (filtros.aba) {
     const parcelasCobranca = await buscarParcelasCobranca(prisma, contexto.id_empresa, filtros);
     cobranca = classificarCobranca(parcelasCobranca, {
       aba: filtros.aba,
+      situacao: filtros.situacao,
       data_inicial: filtros.data_inicial,
       data_final: filtros.data_final,
       mes_referencia: filtros.mes_referencia,

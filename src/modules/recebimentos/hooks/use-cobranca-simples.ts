@@ -18,7 +18,10 @@ const DEBOUNCE_BUSCA_MS = 350;
 const CHAVE_CONTATO = "recebimentos-contato-hoje";
 
 export type RecorteParcelas = "todas" | number;
-export type ChipFiltro = "todos" | "atraso_longo" | "em_dia_proximo";
+/** Eixo situação: cliente em atraso (alguma vencida aberta) x em dia. */
+export type SituacaoFiltro = "todos" | "em_atraso" | "em_dia";
+/** Eixo tempo: atrasado há muito tempo (>30d) x vencendo nos próximos 7 dias. */
+export type TempoFiltro = "qualquer" | "atraso_longo" | "a_vencer_proximo";
 
 export function diasAtrasoDe(parcela: Parcela): number {
   return Math.max(0, Math.floor((Date.now() - new Date(parcela.data_vencimento).getTime()) / 86_400_000));
@@ -36,8 +39,10 @@ export type UseCobrancaSimplesReturn = {
   recorte: RecorteParcelas;
   setRecorte: (recorte: RecorteParcelas) => void;
   atualizarParcelasLead: (idLead: string, parcelaAtualizada: Parcela) => void;
-  chip: ChipFiltro;
-  setChip: (chip: ChipFiltro) => void;
+  situacao: SituacaoFiltro;
+  setSituacao: (situacao: SituacaoFiltro) => void;
+  tempo: TempoFiltro;
+  setTempo: (tempo: TempoFiltro) => void;
   busca: string;
   setBusca: (valor: string) => void;
   parcelasSelecionado: Parcela[];
@@ -46,12 +51,9 @@ export type UseCobrancaSimplesReturn = {
   carregandoParcelas: boolean;
   pagandoId: string | null;
   notaSalvandoId: string | null;
-  pagar: (parcela: Parcela) => void;
+  pagar: (parcela: Parcela, dataISO?: string) => void;
   salvarNota: (parcela: Parcela, observacao: string | null) => Promise<boolean>;
-  desfazer: () => void;
-  refazer: () => void;
-  podeDesfazer: boolean;
-  podeRefazer: boolean;
+  desfazerPagamento: (idParcela: string) => Promise<void>;
   contatadoHoje: (idLead: string) => boolean;
   registrarContato: (cliente: ClienteCarteira, parcela: Parcela) => void;
   copiarTelefone: (cliente: ClienteCarteira) => void;
@@ -63,21 +65,6 @@ export type UseCobrancaSimplesReturn = {
   fecharFoco: () => void;
   irParaFoco: (indice: number) => void;
   avancarFoco: () => void;
-};
-
-type Snapshot = {
-  clientes: ClienteCarteira[];
-  selecionadoId: string | null;
-  parcelasPorLead: Record<string, Parcela[]>;
-  contatadosHoje: Set<string>;
-};
-
-type AcaoHistorico = {
-  rotulo: string;
-  antes: Snapshot;
-  depois: Snapshot;
-  desfazerApi?: () => Promise<void>;
-  refazerApi?: () => Promise<void>;
 };
 
 function lerContatosIniciais(): Set<string> {
@@ -110,7 +97,8 @@ export function useCobrancaSimples(): UseCobrancaSimplesReturn {
   const [clientes, setClientes] = useState<ClienteCarteira[]>([]);
   const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
   const [recorte, setRecorte] = useState<RecorteParcelas>("todas");
-  const [chip, setChip] = useState<ChipFiltro>("todos");
+  const [situacao, setSituacao] = useState<SituacaoFiltro>("todos");
+  const [tempo, setTempo] = useState<TempoFiltro>("qualquer");
   const [buscaDigitada, setBuscaDigitada] = useState("");
   const [busca, setBusca] = useState("");
   const [parcelasPorLead, setParcelasPorLead] = useState<Record<string, Parcela[]>>({});
@@ -121,11 +109,8 @@ export function useCobrancaSimples(): UseCobrancaSimplesReturn {
   const [filaFoco, setFilaFoco] = useState<ClienteCarteira[]>([]);
   const [indiceFoco, setIndiceFoco] = useState(0);
   const [focoAberto, setFocoAberto] = useState(false);
-  const historicoRef = useRef<{ pilha: AcaoHistorico[]; futuro: AcaoHistorico[] }>({ pilha: [], futuro: [] });
-  const [versaoHistorico, setVersaoHistorico] = useState(0);
   const estadoRef = useRef({ clientes, selecionadoId, parcelasPorLead, contatadosHoje });
   estadoRef.current = { clientes, selecionadoId, parcelasPorLead, contatadosHoje };
-  const bumpHistorico = useCallback(() => setVersaoHistorico((v) => v + 1), []);
   const recargaRef = useRef(0);
 
   useEffect(() => {
@@ -136,21 +121,6 @@ export function useCobrancaSimples(): UseCobrancaSimplesReturn {
     const timer = setTimeout(() => setBusca(buscaDigitada.trim()), DEBOUNCE_BUSCA_MS);
     return () => clearTimeout(timer);
   }, [buscaDigitada]);
-
-  const snapshot = useCallback((): Snapshot => ({
-    clientes: estadoRef.current.clientes,
-    selecionadoId: estadoRef.current.selecionadoId,
-    parcelasPorLead: estadoRef.current.parcelasPorLead,
-    contatadosHoje: estadoRef.current.contatadosHoje,
-  }), []);
-
-  const restaurar = useCallback((snap: Snapshot) => {
-    setClientes(snap.clientes);
-    setSelecionadoId(snap.selecionadoId);
-    setParcelasPorLead(snap.parcelasPorLead);
-    setContatadosHoje(snap.contatadosHoje);
-    salvarContatos(snap.contatadosHoje);
-  }, []);
 
   const recarregar = useCallback(async () => {
     const idRecarga = ++recargaRef.current;
@@ -189,11 +159,6 @@ export function useCobrancaSimples(): UseCobrancaSimplesReturn {
   const selecionado = useMemo(
     () => clientes.find((c) => c.id_lead === selecionadoId) ?? null,
     [clientes, selecionadoId],
-  );
-
-  const faltaReceber = useMemo(
-    () => clientes.reduce((soma, c) => soma + c.valorEmRisco, 0),
-    [clientes],
   );
 
   const carregarParcelas = useCallback(
@@ -259,23 +224,49 @@ export function useCobrancaSimples(): UseCobrancaSimplesReturn {
     [parcelasSelecionado, recorte],
   );
 
+  // Dois eixos combináveis (AND):
+  // - situação usa quantidadeAtrasadas da carteira (servidor, recorte atual):
+  //   em_atraso = >0 vencidas; em_dia = nenhuma.
+  // - tempo usa as parcelas carregadas do lead: atraso_longo = alguma vencida
+  //   há >30d; a_vencer_proximo = alguma parcela a vencer em até 7 dias.
+  // Ex.: situacao=em_dia + recorte=P3 (“só a P3 de quem está em dia”) sai do
+  // servidor (carteira já filtrada por numero_parcela) + quantidadeAtrasadas==0.
   const clientesVisiveis = useMemo(() => {
-    if (chip === "atraso_longo") {
-      return clientes.filter((c) =>
-        (parcelasPorLead[c.id_lead] ?? []).some(
-          (p) => p.status === "ATRASADA" && diasAtrasoDe(p) > 30,
-        ),
-      );
-    }
-    if (chip === "em_dia_proximo") {
-      return clientes.filter((c) => c.quantidadeAtrasadas === 0);
-    }
-    return clientes;
-  }, [chip, clientes, parcelasPorLead]);
+    const seteDiasMs = 7 * 86_400_000;
+    const agora = Date.now();
+    return clientes.filter((c) => {
+      if (situacao === "em_atraso" && c.quantidadeAtrasadas === 0) return false;
+      if (situacao === "em_dia" && c.quantidadeAtrasadas !== 0) return false;
+      if (tempo === "atraso_longo") {
+        const parcelas = parcelasPorLead[c.id_lead] ?? [];
+        if (!parcelas.some((p) => p.status === "ATRASADA" && diasAtrasoDe(p) > 30)) return false;
+      }
+      if (tempo === "a_vencer_proximo") {
+        const parcelas = parcelasPorLead[c.id_lead] ?? [];
+        const proximo = parcelas.some(
+          (p) =>
+            p.status === "AGUARDANDO" &&
+            new Date(p.data_vencimento).getTime() - agora >= 0 &&
+            new Date(p.data_vencimento).getTime() - agora <= seteDiasMs,
+        );
+        if (!proximo) return false;
+      }
+      return true;
+    });
+  }, [situacao, tempo, clientes, parcelasPorLead]);
+
+  // KPIs derivam da lista já filtrada pelo servidor por número_parcela e
+  // recortada pelo chip: o contador do header e o "falta receber" acompanham
+  // exatamente os clientes exibidos.
+  const faltaReceber = useMemo(
+    () => clientesVisiveis.reduce((soma, c) => soma + c.valorEmRisco, 0),
+    [clientesVisiveis],
+  );
+  const quantidadeDevendo = clientesVisiveis.length;
 
   const semContatoHoje = useMemo(
-    () => clientes.filter((c) => !contatadosHoje.has(c.id_lead)).length,
-    [clientes, contatadosHoje],
+    () => clientesVisiveis.filter((c) => !contatadosHoje.has(c.id_lead)).length,
+    [clientesVisiveis, contatadosHoje],
   );
 
   const atualizarParcelasLead = useCallback((idLead: string, parcelaAtualizada: Parcela) => {
@@ -284,64 +275,6 @@ export function useCobrancaSimples(): UseCobrancaSimplesReturn {
       [idLead]: (atual[idLead] ?? []).map((p) => (p.id === parcelaAtualizada.id ? parcelaAtualizada : p)),
     }));
   }, []);
-
-  const desfazerInterno = useCallback(async () => {
-    const acao = historicoRef.current.pilha.pop();
-    if (!acao) return;
-    historicoRef.current.futuro.push(acao);
-    bumpHistorico();
-    if (acao.desfazerApi) await acao.desfazerApi().catch(() => undefined);
-    restaurar(acao.antes);
-    addToast({
-      type: "info",
-      title: `Desfeito: ${acao.rotulo}`,
-      duration: 6500,
-      action: { label: "Refazer", run: () => void refazerInterno() },
-    });
-  }, [addToast, bumpHistorico, restaurar]);
-
-  const refazerInterno = useCallback(async () => {
-    const acao = historicoRef.current.futuro.pop();
-    if (!acao) return;
-    historicoRef.current.pilha.push(acao);
-    bumpHistorico();
-    if (acao.refazerApi) await acao.refazerApi().catch(() => undefined);
-    restaurar(acao.depois);
-    addToast({
-      type: "info",
-      title: `Refeito: ${acao.rotulo}`,
-      duration: 6500,
-      action: { label: "Desfazer", run: () => void desfazerInterno() },
-    });
-  }, [addToast, bumpHistorico, restaurar]);
-
-  useEffect(() => {
-    const aoTeclar = (evento: KeyboardEvent) => {
-      const alvo = evento.target as HTMLElement | null;
-      if (alvo && /INPUT|TEXTAREA|SELECT/.test(alvo.tagName)) return;
-      if (!(evento.ctrlKey || evento.metaKey) || evento.key.toLowerCase() !== "z") return;
-      evento.preventDefault();
-      if (evento.shiftKey) void refazerInterno();
-      else void desfazerInterno();
-    };
-    document.addEventListener("keydown", aoTeclar);
-    return () => document.removeEventListener("keydown", aoTeclar);
-  }, [desfazerInterno, refazerInterno]);
-
-  const registrar = useCallback(
-    (acao: AcaoHistorico) => {
-      historicoRef.current.pilha.push(acao);
-      historicoRef.current.futuro = [];
-      bumpHistorico();
-      addToast({
-        type: "success",
-        title: acao.rotulo,
-        duration: 6500,
-        action: { label: "Desfazer", run: () => void desfazerInterno() },
-      });
-    },
-    [addToast, bumpHistorico, desfazerInterno],
-  );
 
   const sincronizarCliente = useCallback((idLead: string, parcelas: Parcela[]) => {
     setClientes((atual) =>
@@ -365,11 +298,41 @@ export function useCobrancaSimples(): UseCobrancaSimplesReturn {
     );
   }, []);
 
+  // Desfazer unitário (sem pilha): reverte UMA parcela via
+  // data_pagamento=null (o PATCH /api/parcelas/:id aceita, mesmo padrão do
+  // use-lead-parcelas.ts do kanban), reaplica o estado local e recarrega.
+  const desfazerPagamento = useCallback(
+    async (idParcela: string) => {
+      setPagandoId(idParcela);
+      const resultado = await apiAtualizarParcela(idParcela, { data_pagamento: null });
+      setPagandoId(null);
+      if (!resultado.ok) {
+        addToast({ type: "error", title: "Erro ao desfazer pagamento", description: resultado.erro });
+        return;
+      }
+      const parcela = resultado.dados.parcela;
+      // A resposta do PATCH vem com data_pagamento:null/status AGUARDANDO;
+      // computarStatusParcelas marca ATRASADA quando vencida.
+      const revertida = computarStatusParcelas([parcela])[0] ?? parcela;
+      atualizarParcelasLead(parcela.id_lead, revertida);
+      sincronizarCliente(parcela.id_lead, [
+        ...(estadoRef.current.parcelasPorLead[parcela.id_lead] ?? []),
+      ].map((p) => (p.id === parcela.id ? revertida : p)));
+      void recarregar();
+      addToast({
+        type: "info",
+        title: "Pagamento desfeito",
+        description: "A parcela voltou para a cobrança.",
+      });
+    },
+    [addToast, atualizarParcelasLead, recarregar, sincronizarCliente],
+  );
+
   const pagar = useCallback(
-    (parcela: Parcela) => {
-      const antes = snapshot();
+    (parcela: Parcela, dataISO?: string) => {
       const idLead = parcela.id_lead;
-      const dataEfetiva = new Date().toISOString();
+      const dataEfetiva = dataISO ?? new Date().toISOString();
+      const backup = estadoRef.current.parcelasPorLead[idLead] ?? [];
       const otimista = (atual: Record<string, Parcela[]>) => ({
         ...atual,
         [idLead]: (atual[idLead] ?? []).map((p) =>
@@ -380,10 +343,8 @@ export function useCobrancaSimples(): UseCobrancaSimplesReturn {
       setParcelasPorLead(otimista);
       sincronizarCliente(idLead, otimista(estadoRef.current.parcelasPorLead)[idLead] ?? []);
 
-      const aplicar = async (payload: { data_pagamento: string | null }) => {
-        const resultado = payload.data_pagamento
-          ? await apiPagarParcela(parcela.id, { data_pagamento: payload.data_pagamento })
-          : await apiAtualizarParcela(parcela.id, { data_pagamento: null });
+      const aplicar = async () => {
+        const resultado = await apiPagarParcela(parcela.id, { data_pagamento: dataEfetiva });
         if (!resultado.ok) throw new Error(resultado.erro);
         atualizarParcelasLead(idLead, resultado.dados.parcela);
         sincronizarCliente(idLead, [
@@ -391,60 +352,39 @@ export function useCobrancaSimples(): UseCobrancaSimplesReturn {
         ].map((p) => (p.id === parcela.id ? resultado.dados.parcela : p)));
       };
 
-      void aplicar({ data_pagamento: dataEfetiva })
+      void aplicar()
         .then(() => {
           setPagandoId(null);
-          const depois = snapshot();
-          registrar({
-            rotulo: `Parcela P${parcela.numero_parcela} paga · ${formataMoeda(parcela.valor)}`,
-            antes,
-            depois,
-            desfazerApi: () => aplicar({ data_pagamento: null }),
-            refazerApi: () => aplicar({ data_pagamento: dataEfetiva }),
+          addToast({
+            type: "success",
+            title: `Parcela P${parcela.numero_parcela} paga · ${formataMoeda(parcela.valor)}`,
+            duration: 8000,
+            action: { label: "Desfazer", run: () => void desfazerPagamento(parcela.id) },
           });
           void recarregar();
         })
         .catch((erroApi: Error) => {
           setPagandoId(null);
-          restaurar(antes);
+          setParcelasPorLead((atual) => ({ ...atual, [idLead]: backup }));
+          sincronizarCliente(idLead, backup);
           addToast({ type: "error", title: "Erro ao registrar pagamento", description: erroApi.message });
         });
     },
-    [addToast, atualizarParcelasLead, recarregar, registrar, restaurar, sincronizarCliente, snapshot],
+    [addToast, atualizarParcelasLead, desfazerPagamento, recarregar, sincronizarCliente],
   );
 
+  // Sem pilha: salvar reaplica a parcela e o toast de sucesso vem do
+  // NotaCobranca; em erro, toast simples aqui. Para corrigir, basta re-salvar
+  // o texto anterior diretamente.
   const salvarNota = useCallback(
     async (parcela: Parcela, observacao: string | null): Promise<boolean> => {
-      const antes = snapshot();
       const idLead = parcela.id_lead;
-      const anterior = parcela.observacao_cobranca ?? null;
       const nova = observacao?.trim() ? observacao.trim() : null;
       setNotaSalvandoId(parcela.id);
-
-      const aplicar = async (valor: string | null) => {
-        const resultado = await apiAtualizarParcela(parcela.id, { observacao_cobranca: valor });
+      try {
+        const resultado = await apiAtualizarParcela(parcela.id, { observacao_cobranca: nova });
         if (!resultado.ok) throw new Error(resultado.erro);
         atualizarParcelasLead(idLead, resultado.dados.parcela);
-      };
-
-      try {
-        await aplicar(nova);
-        const depois: Snapshot = {
-          ...antes,
-          parcelasPorLead: {
-            ...antes.parcelasPorLead,
-            [idLead]: (antes.parcelasPorLead[idLead] ?? []).map((p) =>
-              p.id === parcela.id ? { ...p, observacao_cobranca: nova } : p,
-            ),
-          },
-        };
-        registrar({
-          rotulo: nova ? "Anotação salva" : "Anotação removida",
-          antes,
-          depois,
-          desfazerApi: () => aplicar(anterior),
-          refazerApi: () => aplicar(nova),
-        });
         return true;
       } catch (erroApi) {
         addToast({
@@ -457,7 +397,7 @@ export function useCobrancaSimples(): UseCobrancaSimplesReturn {
         setNotaSalvandoId(null);
       }
     },
-    [addToast, atualizarParcelasLead, registrar, snapshot],
+    [addToast, atualizarParcelasLead],
   );
 
   const contatadoHoje = useCallback(
@@ -465,28 +405,16 @@ export function useCobrancaSimples(): UseCobrancaSimplesReturn {
     [contatadosHoje],
   );
 
-  const registrarContato = useCallback(
-    (cliente: ClienteCarteira, parcela: Parcela) => {
-      const antes = snapshot();
-      setContatadosHoje((atual) => {
-        const proximo = new Set(atual);
-        proximo.add(cliente.id_lead);
-        salvarContatos(proximo);
-        return proximo;
-      });
-      const depois: Snapshot = {
-        ...antes,
-        contatadosHoje: new Set(antes.contatadosHoje).add(cliente.id_lead),
-      };
-      registrar({
-        rotulo: `Cobrança aberta para ${cliente.nome.split(" ")[0]}`,
-        antes,
-        depois,
-      });
-      void parcela;
-    },
-    [registrar, snapshot],
-  );
+  const registrarContato = useCallback((cliente: ClienteCarteira, _parcela: Parcela) => {
+    void _parcela;
+    setContatadosHoje((atual) => {
+      if (atual.has(cliente.id_lead)) return atual;
+      const proximo = new Set(atual);
+      proximo.add(cliente.id_lead);
+      salvarContatos(proximo);
+      return proximo;
+    });
+  }, []);
 
   const copiarTelefone = useCallback(
     (cliente: ClienteCarteira) => {
@@ -535,9 +463,6 @@ export function useCobrancaSimples(): UseCobrancaSimplesReturn {
     setIndiceFoco((atual) => Math.min(atual + 1, Math.max(0, filaFoco.length - 1)));
   }, [filaFoco.length]);
 
-  void versaoHistorico;
-  void recargaRef;
-
   return {
     carregando,
     erro,
@@ -545,13 +470,15 @@ export function useCobrancaSimples(): UseCobrancaSimplesReturn {
     selecionado,
     selecionar: setSelecionadoId,
     faltaReceber,
-    quantidadeDevendo: clientes.length,
+    quantidadeDevendo: clientesVisiveis.length,
     semContatoHoje,
     recorte,
     setRecorte,
     atualizarParcelasLead,
-    chip,
-    setChip,
+    situacao,
+    setSituacao,
+    tempo,
+    setTempo,
     busca: buscaDigitada,
     setBusca: setBuscaDigitada,
     parcelasSelecionado,
@@ -562,10 +489,7 @@ export function useCobrancaSimples(): UseCobrancaSimplesReturn {
     notaSalvandoId,
     pagar,
     salvarNota,
-    desfazer: desfazerInterno,
-    refazer: refazerInterno,
-    podeDesfazer: historicoRef.current.pilha.length > 0,
-    podeRefazer: historicoRef.current.futuro.length > 0,
+    desfazerPagamento,
     contatadoHoje,
     registrarContato,
     copiarTelefone,

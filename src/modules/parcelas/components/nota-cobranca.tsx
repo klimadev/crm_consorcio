@@ -49,11 +49,18 @@ export function NotaCobranca({ parcela, podeEditar, onSalvar }: NotaCobrancaProp
           ref={textareaRef}
           value={texto}
           onChange={(event) => setTexto(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void salvar();
+          }}
           maxLength={500}
           placeholder="Ex.: cliente avisou que paga sexta."
           disabled={salvando}
           className="min-h-16 text-sm"
+          aria-describedby="nota-cobranca-contador"
         />
+        <p id="nota-cobranca-contador" className="text-right text-[11px] tabular-nums text-foreground-muted">
+          {texto.length}/500
+        </p>
         <div className="flex gap-2">
           <Button type="button" size="sm" className="min-h-9 rounded-lg" onClick={() => void salvar()} disabled={salvando}>
             {salvando ? <Loader2 className="h-4 w-4 animate-spin" /> : "Salvar"}

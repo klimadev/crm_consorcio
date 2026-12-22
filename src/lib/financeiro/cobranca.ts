@@ -142,6 +142,7 @@ export function encaixaAging(diasAtraso: number, aging: "1_30" | "31_60" | "61_m
 
 type FiltrosClassificacao = {
   aba?: AbaCobranca;
+  situacao?: "em_dia" | "em_atraso";
   data_inicial?: string;
   data_final?: string;
   mes_referencia?: string;
@@ -214,15 +215,31 @@ export function classificarCobranca(
     .filter((p) => filtros.numero_parcela === undefined || p.numero_parcela === filtros.numero_parcela)
     .filter((p) => filtros.dia_vencimento === undefined || inicioDoDiaSaoPaulo(p.data_vencimento).getDate() === filtros.dia_vencimento);
 
+  // Situação global do cliente (plano inteiro P2-P12, sem recorte): em_dia =
+  // nenhuma vencida aberta; em_atraso = ao menos uma. Combinável com a aba:
+  // ex. situacao=em_dia + aba=a_vencer + numero_parcela=3 lista só a P3 de
+  // quem está em dia. Não afeta os contadores (calculados sobre as visões
+  // completas abaixo) nem a aba inadimplência, que já é só de atrasados.
+  const porSituacao = (p: ParcelaClassificada): boolean => {
+    if (filtros.situacao === undefined) return true;
+    const atrasado = (vencidasPorLead.get(p.id_lead) ?? 0) > 0;
+    return filtros.situacao === "em_atraso" ? atrasado : !atrasado;
+  };
+
   const aVencer = porCompetencia
-    .filter((p) => p.visao === "a_vencer")
+    .filter((p) => p.visao === "a_vencer" && porSituacao(p))
     .map((p) => ({ ...p, indicador: indicadorDeLead(p.id_lead, p.visao) }))
     .sort((a, b) => a.dias - b.dias); // vencimento mais próximo primeiro
 
-  const emAtrasoBase = porCompetencia.filter((p) => p.visao === "em_atraso");
+  const emAtrasoBase = porCompetencia.filter((p) => p.visao === "em_atraso" && porSituacao(p));
   const emAtrasoFiltrado = filtros.aging === undefined
     ? emAtrasoBase
     : emAtrasoBase.filter((p) => encaixaAging(p.dias, filtros.aging));
+
+  // Contadores das abas ignoram a situação (mesma regra de ignorar aba/aging):
+  // contam as visões completas recortadas só por período/competência/parcela.
+  const totalAtrasoContador = porCompetencia.filter((p) => p.visao === "em_atraso").length;
+  const totalAVencerContador = porCompetencia.filter((p) => p.visao === "a_vencer").length;
   const emAtraso = emAtrasoFiltrado
     .map((p) => ({ ...p, indicador: indicadorDeLead(p.id_lead, p.visao) }))
     .sort((a, b) => b.dias - a.dias); // vencimento mais antigo / maior aging primeiro
@@ -304,8 +321,8 @@ export function classificarCobranca(
   //    inadimplencia conta clientes qualificados globalmente.
   //    Ignoram aba, aging e paginação; consideram busca, data, PDV, funcionario, mes_referencia.
   const contadores: ContadoresCobranca = {
-    a_vencer: aVencer.length,
-    em_atraso: emAtraso.length,
+    a_vencer: totalAVencerContador,
+    em_atraso: totalAtrasoContador,
     inadimplencia: clientes.length,
   };
 
