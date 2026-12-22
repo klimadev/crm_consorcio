@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import type { FiltrosRecebimentos } from "@/lib/api/recebimentos";
+import { correspondeBusca, normalizarTextoParaBusca } from "@/lib/busca";
 import { inicioDoDiaSaoPaulo, mesReferenciaDe } from "@/lib/financeiro/cobranca";
 
 // Busca parcelas elegíveis para cobrança (P2–P12, abertas) com os dados do lead
@@ -7,6 +8,9 @@ import { inicioDoDiaSaoPaulo, mesReferenciaDe } from "@/lib/financeiro/cobranca"
 // Sem recorte de vencimento no SQL: a data restringe apenas as visualizações
 // (mes_referencia/aging), nunca o conjunto global do plano, para que a
 // inadimplência conte TODAS as vencidas P2–P12 do cliente.
+// Busca textual sem acento/caixa: resolve os ids de leads que casam via
+// normalizarTextoParaBusca/correspondeBusca (@/lib/busca), escopado por empresa,
+// e filtra por id_lead in [...]. Nada casou -> conjunto vazio sem `in: []`.
 export async function buscarParcelasCobranca(
   prisma: PrismaClient,
   idEmpresa: string,
@@ -15,14 +19,32 @@ export async function buscarParcelasCobranca(
   const leadWhere: Record<string, unknown> = {};
   if (filtros.id_funcionario) leadWhere.id_funcionario = filtros.id_funcionario;
   if (filtros.id_pdv) leadWhere.funcionario = { id_pdv: filtros.id_pdv };
-  if (filtros.busca) {
-    const busca = filtros.busca.trim();
-    leadWhere.OR = [
-      { nome: { contains: busca } },
-      { telefone: { contains: busca } },
-      { funcionario: { nome: { contains: busca } } },
-      { funcionario: { pdv: { nome: { contains: busca } } } },
-    ];
+
+  let idsLeadsPorBusca: string[] | null = null;
+  if (filtros.busca?.trim()) {
+    const termo = normalizarTextoParaBusca(filtros.busca);
+    if (!termo) {
+      idsLeadsPorBusca = [];
+    } else {
+      const leads = await prisma.lead.findMany({
+        where: { id_empresa: idEmpresa },
+        select: {
+          id: true,
+          nome: true,
+          telefone: true,
+          funcionario: { select: { nome: true, pdv: { select: { nome: true } } } },
+        },
+      });
+      idsLeadsPorBusca = leads
+        .filter(
+          (lead) =>
+            correspondeBusca(lead.nome, termo) ||
+            correspondeBusca(lead.telefone, termo) ||
+            correspondeBusca(lead.funcionario?.nome, termo) ||
+            correspondeBusca(lead.funcionario?.pdv?.nome, termo),
+        )
+        .map((lead) => lead.id);
+    }
   }
 
   const parcelas = await prisma.parcela.findMany({
@@ -33,6 +55,11 @@ export async function buscarParcelasCobranca(
       numero_parcela: filtros.numero_parcela
         ? filtros.numero_parcela
         : { gte: 2, lte: 12 },
+      ...(idsLeadsPorBusca !== null
+        ? idsLeadsPorBusca.length > 0
+          ? { id_lead: { in: idsLeadsPorBusca } }
+          : { id: { in: [] } }
+        : {}),
       ...(Object.keys(leadWhere).length > 0 ? { lead: leadWhere } : {}),
     },
     select: {

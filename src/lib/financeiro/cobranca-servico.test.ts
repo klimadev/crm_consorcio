@@ -3,10 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@prisma/client";
 import { buscarParcelasCobranca } from "@/lib/financeiro/cobranca-servico";
 
-function criarPrismaMock(parcelas: unknown[]) {
+function criarPrismaMock(parcelas: unknown[], leads: unknown[] = []) {
   return {
     parcela: {
       findMany: vi.fn<[unknown], Promise<unknown[]>>().mockResolvedValue(parcelas),
+    },
+    lead: {
+      findMany: vi.fn<[unknown], Promise<unknown[]>>().mockResolvedValue(leads),
     },
   } as unknown as PrismaClient;
 }
@@ -48,18 +51,55 @@ describe("buscarParcelasCobranca", () => {
   });
 
   it("aplica filtro de busca via lead", async () => {
-    const prisma = criarPrismaMock([]);
-    await buscarParcelasCobranca(prisma, "emp-1", { busca: "João" });
+    // 'joao' casa 'João' (sem acento/caixa) resolvendo ids na base da empresa.
+    const prisma = criarPrismaMock([], [
+      { id: "lead-1", nome: "João Silva", telefone: "11999990000", funcionario: null },
+      { id: "lead-2", nome: "Maria Souza", telefone: "11988880000", funcionario: null },
+    ]);
+    await buscarParcelasCobranca(prisma, "emp-1", { busca: "joao" });
+
+    const callLead = prisma.lead.findMany.mock.calls[0][0] as { where: unknown };
+    expect(callLead.where).toEqual({ id_empresa: "emp-1" });
+    const call = prisma.parcela.findMany.mock.calls[0][0];
+    expect(call.where).toMatchObject({ id_lead: { in: ["lead-1"] } });
+    // Sem o OR accent-sensitive antigo no lead da parcela.
+    expect(call.where.lead).toBeUndefined();
+  });
+
+  it("busca sem casamento resolve conjunto vazio (id in [])", async () => {
+    const prisma = criarPrismaMock([], [
+      { id: "lead-1", nome: "João Silva", telefone: "11999990000", funcionario: null },
+    ]);
+    await buscarParcelasCobranca(prisma, "emp-1", { busca: "xyz" });
 
     const call = prisma.parcela.findMany.mock.calls[0][0];
-    expect(call.where.lead).toMatchObject({
-      OR: [
-        { nome: { contains: "João" } },
-        { telefone: { contains: "João" } },
-        { funcionario: { nome: { contains: "João" } } },
-        { funcionario: { pdv: { nome: { contains: "João" } } } },
-      ],
-    });
+    expect(call.where.id).toEqual({ in: [] });
+  });
+
+  it("busca casa por telefone, funcionario e pdv sem acento", async () => {
+    const prisma = criarPrismaMock([], [
+      {
+        id: "lead-3",
+        nome: "Ana",
+        telefone: "11977770000",
+        funcionario: { nome: "José Lima", pdv: { nome: "São Paulo" } },
+      },
+    ]);
+    await buscarParcelasCobranca(prisma, "emp-1", { busca: "jose" });
+    expect(prisma.parcela.findMany.mock.calls[0][0].where).toMatchObject({ id_lead: { in: ["lead-3"] } });
+
+    vi.clearAllMocks();
+    const prisma2 = criarPrismaMock([], [
+      {
+        id: "lead-3",
+        nome: "Ana",
+        telefone: "11977770000",
+        funcionario: { nome: "José Lima", pdv: { nome: "São Paulo" } },
+      },
+    ]);
+    await buscarParcelasCobranca(prisma2, "emp-1", { busca: "111" });
+    // telefone não contém 111 -> vazio
+    expect(prisma2.parcela.findMany.mock.calls[0][0].where.id).toEqual({ in: [] });
   });
 
   it("aplica filtro de funcionario e pdv via lead", async () => {
