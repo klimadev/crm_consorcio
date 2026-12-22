@@ -10,9 +10,12 @@ export function CobrancaFilters({ vm }: { vm: UseRecebimentos2Return }) {
   const quantidadeFiltros = [
     vm.busca,
     vm.mesReferencia,
+    vm.situacao,
     vm.idPdv,
     vm.idFuncionario,
     vm.aging,
+    vm.numeroParcela,
+    vm.diaVencimento,
     vm.dataInicial,
     vm.dataFinal,
   ].filter(Boolean).length;
@@ -93,6 +96,46 @@ export function CobrancaFilters({ vm }: { vm: UseRecebimentos2Return }) {
           </Select>
         </div>
 
+        <div className="space-y-1.5 md:col-span-2 xl:col-span-1">
+          <label htmlFor="numero-parcela-cobranca" className="text-xs font-semibold text-foreground">Parcela</label>
+          <Select
+            value={vm.numeroParcela === null ? "todas" : String(vm.numeroParcela)}
+            onValueChange={(valor) => vm.setNumeroParcela(valor === "todas" ? null : Number(valor))}
+          >
+            <SelectTrigger id="numero-parcela-cobranca" className="min-h-11 w-full">
+              <SelectValue placeholder="Todas as parcelas" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todas">Todas (P2 a P12)</SelectItem>
+              {[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((numero) => (
+                <SelectItem key={numero} value={String(numero)}>
+                  Parcela P{numero}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5 md:col-span-2 xl:col-span-1">
+          <label htmlFor="situacao-cobranca" className="text-xs font-semibold text-foreground">Situação do cliente</label>
+          <Select
+            value={vm.situacao ?? "todos"}
+            onValueChange={(valor) => vm.setSituacao(
+              valor === "em_dia" || valor === "em_atraso" ? valor : null,
+            )}
+          >
+            <SelectTrigger id="situacao-cobranca" className="min-h-11 w-full">
+              <SelectValue placeholder="Todas as situações" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todos">Todas as situações</SelectItem>
+              <SelectItem value="em_atraso">Em atraso</SelectItem>
+              <SelectItem value="em_dia">Em dia</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-[11px] text-foreground-muted">Combinável com a aba e com a parcela (ex.: só a P3 de quem está em dia).</p>
+        </div>
+
         {vm.aba === "em_atraso" ? (
           <div className="space-y-1.5 md:col-span-2 xl:col-span-4 xl:max-w-sm">
             <label htmlFor="aging-cobranca" className="text-xs font-semibold text-foreground">Tempo de atraso</label>
@@ -113,7 +156,6 @@ export function CobrancaFilters({ vm }: { vm: UseRecebimentos2Return }) {
           </div>
         ) : null}
 
-        {vm.numeroParcela !== null ? (
           <div className="space-y-1.5 md:col-span-2 xl:col-span-4 xl:max-w-sm">
             <label htmlFor="dia-vencimento-cobranca" className="text-xs font-semibold text-foreground">Dia do vencimento</label>
             <Select
@@ -130,7 +172,6 @@ export function CobrancaFilters({ vm }: { vm: UseRecebimentos2Return }) {
               </SelectContent>
             </Select>
           </div>
-        ) : null}
       </form>
 
       <details className="group mt-4 rounded-xl border border-border bg-background-elevated" open={Boolean(vm.dataInicial || vm.dataFinal)}>

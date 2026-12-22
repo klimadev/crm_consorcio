@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useToast } from "@/components/ui/toast";
-import { listarParcelasLead } from "@/lib/api/parcelas";
+import { listarParcelasLead, pagarParcela as apiPagarParcela } from "@/lib/api/parcelas";
 import {
   listarRecebimentos,
   type ClienteInadimplencia,
@@ -25,11 +25,13 @@ export function useRecebimentos2(): UseRecebimentos2Return {
 
   const filtros = useMemo<FiltrosRecebimentos>(() => {
     const abaParam = searchParams.get("aba");
+    const situacaoParam = searchParams.get("situacao");
     const agingParam = searchParams.get("aging");
     const numeroParcelaParam = Number(searchParams.get("numero_parcela"));
     const diaVencimentoParam = Number(searchParams.get("dia_vencimento"));
     return {
       aba: abaParam === "em_atraso" || abaParam === "inadimplencia" ? abaParam : "a_vencer",
+      situacao: situacaoParam === "em_dia" || situacaoParam === "em_atraso" ? situacaoParam : undefined,
       mes_referencia: searchParams.get("mes_referencia") || undefined,
       aging: agingParam === "1_30" || agingParam === "31_60" || agingParam === "61_mais"
         ? agingParam
@@ -53,12 +55,14 @@ export function useRecebimentos2(): UseRecebimentos2Return {
   const [expandido, setExpandido] = useState<string | null>(null);
   const [parcelasDoLead, setParcelasDoLead] = useState<Record<string, ParcelaCobranca[]>>({});
   const [planosCarregando, setPlanosCarregando] = useState<string[]>([]);
+  const [pagandoId, setPagandoId] = useState<string | null>(null);
   const requestIdRef = useRef(0);
 
   const mudarFiltros = useCallback((patch: Partial<FiltrosRecebimentos>) => {
     const proximo = { ...filtros, ...patch };
     const params = new URLSearchParams();
     params.set("aba", proximo.aba ?? "a_vencer");
+    if (proximo.situacao) params.set("situacao", proximo.situacao);
     if (proximo.mes_referencia) params.set("mes_referencia", proximo.mes_referencia);
     if (proximo.aging) params.set("aging", proximo.aging);
     if (proximo.numero_parcela) params.set("numero_parcela", String(proximo.numero_parcela));
@@ -119,6 +123,7 @@ export function useRecebimentos2(): UseRecebimentos2Return {
     setBuscaDigitada("");
     mudarFiltros({
       mes_referencia: undefined,
+      situacao: undefined,
       aging: undefined,
       numero_parcela: undefined,
       dia_vencimento: undefined,
@@ -130,6 +135,31 @@ export function useRecebimentos2(): UseRecebimentos2Return {
       pagina: PAGINA_INICIAL,
     });
   }, [mudarFiltros]);
+
+  // Pagamento direto da fila (vencida ou a vencer): data de hoje, depois
+  // recarrega a fila — a parcela sai da lista/contadores.
+  const pagarParcela = useCallback(
+    async (idParcela: string, dataPagamento?: string): Promise<boolean> => {
+      setPagandoId(idParcela);
+      try {
+        const dataEfetiva = dataPagamento ?? new Date().toISOString().slice(0, 10);
+        const resultado = await apiPagarParcela(idParcela, { data_pagamento: dataEfetiva });
+        if (!resultado.ok) {
+          addToast({ type: "error", title: "Erro ao registrar pagamento", description: resultado.erro });
+          return false;
+        }
+        addToast({ type: "success", title: "Parcela marcada como paga", duration: 2000 });
+        void carregar();
+        return true;
+      } catch {
+        addToast({ type: "error", title: "Erro ao registrar pagamento" });
+        return false;
+      } finally {
+        setPagandoId(null);
+      }
+    },
+    [addToast, carregar],
+  );
 
   const copiarTelefone = useCallback((telefone: string) => {
     navigator.clipboard.writeText(telefone).then(() => {
@@ -212,6 +242,10 @@ export function useRecebimentos2(): UseRecebimentos2Return {
     setIdFuncionario: (valor) => mudarFiltros({ id_funcionario: valor || undefined, pagina: PAGINA_INICIAL }),
     aging: filtros.aging ?? null,
     setAging: (valor) => mudarFiltros({ aging: valor ?? undefined, pagina: PAGINA_INICIAL }),
+    situacao: filtros.situacao ?? null,
+    setSituacao: (valor) => mudarFiltros({ situacao: valor ?? undefined, pagina: PAGINA_INICIAL }),
+    pagandoId,
+    pagarParcela,
     numeroParcela: filtros.numero_parcela ?? null,
     setNumeroParcela: (valor) => mudarFiltros({ numero_parcela: valor ?? undefined, pagina: PAGINA_INICIAL }),
     diaVencimento: filtros.dia_vencimento ?? null,
@@ -223,7 +257,7 @@ export function useRecebimentos2(): UseRecebimentos2Return {
     opcoesPdvs: dados?.opcoes.pdvs ?? [],
     opcoesResponsaveis: dados?.opcoes.responsaveis ?? [],
     temFiltrosAtivos: Boolean(
-      filtros.busca || filtros.mes_referencia || filtros.aging || filtros.numero_parcela ||
+      filtros.busca || filtros.mes_referencia || filtros.situacao || filtros.aging || filtros.numero_parcela ||
       filtros.dia_vencimento || filtros.id_pdv || filtros.id_funcionario ||
       filtros.data_inicial || filtros.data_final,
     ),

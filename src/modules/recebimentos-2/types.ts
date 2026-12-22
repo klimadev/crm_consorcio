@@ -7,6 +7,7 @@ import type {
 
 export type OpcaoFiltro = { id: string; nome: string };
 export type AgingCobranca = "1_30" | "31_60" | "61_mais" | null;
+export type SituacaoCobranca = "em_dia" | "em_atraso" | null;
 
 export type UseRecebimentos2Return = {
   carregando: boolean;
@@ -25,6 +26,11 @@ export type UseRecebimentos2Return = {
   setIdFuncionario: (valor: string) => void;
   aging: AgingCobranca;
   setAging: (valor: AgingCobranca) => void;
+  situacao: SituacaoCobranca;
+  setSituacao: (valor: SituacaoCobranca) => void;
+  /** Paga uma parcela (vencida ou a vencer) com a data dada (default hoje); recarrega a fila. */
+  pagandoId: string | null;
+  pagarParcela: (idParcela: string, dataPagamento?: string) => Promise<boolean>;
   numeroParcela: number | null;
   setNumeroParcela: (valor: number | null) => void;
   diaVencimento: 15 | 20 | null;

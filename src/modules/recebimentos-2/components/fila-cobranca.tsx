@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import {
   AlertTriangle,
   CalendarCheck2,
@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Loader2,
   MessageCircle,
   Phone,
   RefreshCw,
@@ -17,6 +18,15 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import type { ClienteInadimplencia, IndicadorCobranca, ParcelaCobranca } from "@/lib/api/recebimentos";
 import { normalizarTelefoneParaWhatsapp } from "@/lib/phone";
 import { aplicaMascaraTelefoneBr, cn, formataData } from "@/lib/utils";
@@ -50,6 +60,87 @@ function Indicador({ indicador }: { indicador: IndicadorCobranca }) {
       <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
       {indicador === "duas_em_aberto" ? "2+ em aberto" : "Em atraso"}
     </Badge>
+  );
+}
+
+function hojeLocalISO(): string {
+  const hoje = new Date();
+  const ano = hoje.getFullYear();
+  const mes = String(hoje.getMonth() + 1).padStart(2, "0");
+  const dia = String(hoje.getDate()).padStart(2, "0");
+  return `${ano}-${mes}-${dia}`;
+}
+
+/** Botão Receber + modal de confirmação (data de hoje por padrão). Vale para
+ *  parcela vencida e também para a vencer (pagamento antecipado). */
+function BotaoReceber({ parcela, vm }: { parcela: ParcelaCobranca; vm: UseRecebimentos2Return }) {
+  const [aberto, setAberto] = useState(false);
+  const [dataRecebimento, setDataRecebimento] = useState(hojeLocalISO());
+  const pagando = vm.pagandoId === parcela.id_parcela;
+  const antecipado =
+    parcela.status === "AGUARDANDO" && parcela.data_vencimento > dataRecebimento;
+
+  const confirmar = async () => {
+    const ok = await vm.pagarParcela(parcela.id_parcela, dataRecebimento);
+    if (ok) setAberto(false);
+  };
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="min-h-11 cursor-pointer border-success/40 text-success hover:bg-success/10 hover:text-success"
+        disabled={pagando}
+        onClick={() => {
+          setDataRecebimento(hojeLocalISO());
+          setAberto(true);
+        }}
+      >
+        {pagando ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        ) : (
+          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+        )}
+        Receber
+      </Button>
+
+      <Dialog open={aberto} onOpenChange={(valor) => { if (!valor && !pagando) setAberto(false); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>
+              Receber P{String(parcela.numero_parcela).padStart(2, "0")} · {parcela.nome}
+            </DialogTitle>
+            <DialogDescription>
+              Vencimento em {formataData(parcela.data_vencimento)} · confirme a data do recebimento.
+              {antecipado ? " Será registrada como paga antecipada." : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <label htmlFor={`data-recebimento-${parcela.id_parcela}`} className="text-xs font-semibold text-foreground">
+              Data do recebimento
+            </label>
+            <Input
+              id={`data-recebimento-${parcela.id_parcela}`}
+              type="date"
+              value={dataRecebimento}
+              onChange={(evento) => setDataRecebimento(evento.target.value)}
+              className="min-h-11"
+            />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setAberto(false)} disabled={pagando}>
+              Cancelar
+            </Button>
+            <Button type="button" disabled={!dataRecebimento || pagando} onClick={() => void confirmar()}>
+              {pagando ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+              Confirmar recebimento
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -171,6 +262,7 @@ function TabelaParcelas({ vm }: { vm: UseRecebimentos2Return }) {
                   <td className="px-5 py-4">
                     <div className="flex items-center justify-end gap-1">
                       <AcoesContato nome={parcela.nome} telefone={parcela.telefone} vm={vm} />
+                      <BotaoReceber parcela={parcela} vm={vm} />
                       <BotaoPlano idLead={parcela.id_lead} vm={vm} />
                     </div>
                   </td>
@@ -227,7 +319,10 @@ function CartoesParcelas({ vm }: { vm: UseRecebimentos2Return }) {
             </span>
             <AcoesContato nome={parcela.nome} telefone={parcela.telefone} vm={vm} />
           </div>
-          <BotaoPlano idLead={parcela.id_lead} vm={vm} className="mt-2 w-full border border-border" />
+          <div className="mt-2 flex gap-2">
+            <BotaoReceber parcela={parcela} vm={vm} />
+            <BotaoPlano idLead={parcela.id_lead} vm={vm} className="flex-1 border border-border" />
+          </div>
           {vm.expandido === parcela.id_lead ? <div className="mt-3"><DetalhePlano idLead={parcela.id_lead} vm={vm} /></div> : null}
         </article>
       ))}

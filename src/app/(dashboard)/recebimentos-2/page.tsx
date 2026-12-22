@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { AccessDeniedCard } from "@/components/shared/access-denied-card";
 import { obterSessaoNoServidor } from "@/lib/autenticacao";
 import { ModuloRecebimentos2 } from "@/modules/recebimentos-2";
+import { podeAcessarRecebimentos } from "@/lib/permissoes";
 
 export default async function PaginaRecebimentos2() {
   const sessao = await obterSessaoNoServidor();
@@ -10,7 +11,7 @@ export default async function PaginaRecebimentos2() {
     redirect("/login");
   }
 
-  if (sessao.perfil !== "EMPRESA") {
+  if (!podeAcessarRecebimentos(sessao)) {
     return (
       <AccessDeniedCard
         title="Sem permissão para acessar Recebimentos 2"
