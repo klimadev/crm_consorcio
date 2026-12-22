@@ -9,10 +9,11 @@ import {
   podeInativarComReatribuicao, podeVerEquipe,
 } from "@/lib/permissoes";
 import {
-  CARGOS_EQUIPE, mensagemErroValidacao, normalizarBuscaFuncionarios, schemaAcaoLoteFuncionarios,
+  CARGOS_EQUIPE, mensagemErroValidacao, schemaAcaoLoteFuncionarios,
   schemaAlterarSenhaFuncionario, schemaAtualizarFuncionario, schemaInativarFuncionario,
   schemaListarFuncionarios,
 } from "@/lib/validacoes";
+import { correspondeBusca, normalizarTextoParaBusca } from "@/lib/busca";
 import { conflito, erroInterno, naoEncontrado, semPermissao, validacao } from "@/lib/resultado-operacao";
 
 export const schemaListarEquipe = schemaListarFuncionarios;
@@ -47,7 +48,7 @@ export const equipeOperacoes = {
       const parsed = schemaListarEquipe.safeParse(entrada);
       if (!parsed.success) return validacao("Parâmetros de busca inválidos.");
       const filtros = parsed.data;
-      const busca = normalizarBuscaFuncionarios(filtros.busca);
+      const termoNormalizado = normalizarTextoParaBusca(filtros.busca ?? "");
       const idPdvSessao = sessao.perfil === "GERENTE" ? sessao.id_pdv : null;
       if (sessao.perfil === "GERENTE" && (!idPdvSessao || (filtros.id_pdv && filtros.id_pdv !== idPdvSessao))) return semPermissao();
       const whereBase = {
@@ -55,7 +56,6 @@ export const equipeOperacoes = {
         ...(filtros.cargo !== "TODOS" ? { cargo: filtros.cargo } : {}),
         ...(idPdvSessao ? { id_pdv: idPdvSessao } : {}),
         ...(filtros.id_pdv && sessao.perfil === "EMPRESA" ? { id_pdv: filtros.id_pdv } : {}),
-        ...(busca ? { OR: [{ nome: { contains: busca } }, { email: { contains: busca } }, { cargo: { contains: busca } }, { pdv: { nome: { contains: busca } } }] } : {}),
       };
       const where = { ...whereBase, ...(filtros.status !== "TODOS" ? { ativo: filtros.status === "ATIVO" } : {}) };
       const orderByMap = {
@@ -63,9 +63,40 @@ export const equipeOperacoes = {
         status: { ativo: filtros.direcao === "asc" ? "desc" : "asc" }, pdv: { pdv: { nome: filtros.direcao } }, criado_em: { criado_em: filtros.direcao },
       } as const;
       const skip = (filtros.pagina - 1) * filtros.por_pagina;
+      // Busca: casamento sem acento nos dois lados (termo + dado armazenado).
+      // Query minima escopada: ids + campos de busca dentro dos filtros nao-de-busca.
+      let idsBusca: string[] | undefined;
+      if (termoNormalizado) {
+        const candidatos = await prisma.funcionario.findMany({
+          where: whereBase,
+          select: {
+            id: true,
+            nome: true,
+            email: true,
+            cargo: true,
+            pdv: { select: { nome: true } },
+          },
+        });
+        idsBusca = candidatos
+          .filter(
+            (funcionario) =>
+              correspondeBusca(funcionario.nome, termoNormalizado) ||
+              correspondeBusca(funcionario.email, termoNormalizado) ||
+              correspondeBusca(funcionario.cargo, termoNormalizado) ||
+              correspondeBusca(funcionario.pdv?.nome, termoNormalizado),
+          )
+          .map((funcionario) => funcionario.id);
+      }
+      const whereComBusca = idsBusca ? { ...where, id: { in: idsBusca } } : where;
       const [total, funcionarios, ativos, inativos, gerentes, colaboradores] = await Promise.all([
-        prisma.funcionario.count({ where }),
-        prisma.funcionario.findMany({ where, orderBy: orderByMap[filtros.ordenar_por], skip, take: filtros.por_pagina, select: selectFuncionarioSeguro }),
+        prisma.funcionario.count({ where: whereComBusca }),
+        prisma.funcionario.findMany({
+          where: whereComBusca,
+          orderBy: orderByMap[filtros.ordenar_por],
+          skip,
+          take: filtros.por_pagina,
+          select: selectFuncionarioSeguro,
+        }),
         prisma.funcionario.count({ where: { ...whereBase, ativo: true } }),
         prisma.funcionario.count({ where: { ...whereBase, ativo: false } }),
         prisma.funcionario.count({ where: { ...whereBase, cargo: "GERENTE" } }),
@@ -96,7 +127,8 @@ export const equipeOperacoes = {
         return semPermissao("Gerentes podem adicionar apenas colaboradores no proprio PDV.");
       }
       if (permissao.idPdvPermitido) id_pdv = permissao.idPdvPermitido;
-      if (!["COLABORADOR", "GERENTE", "ADMINISTRADOR"].includes(cargo)) return validacao("Cargo invalido.");
+      if (!["COLABORADOR", "GERENTE", "ADMINISTRADOR", "ADMINISTRADOR_FINANCEIRO"].includes(cargo)) return validacao("Cargo invalido.");
+      if (sessao.perfil !== "EMPRESA" && cargo === "ADMINISTRADOR_FINANCEIRO") return semPermissao("Apenas EMPRESA pode criar Administrador Financeiro.");
       const pdv = await prisma.pdv.findFirst({ where: { id: id_pdv, id_empresa: sessao.id_empresa } });
       if (!pdv) return naoEncontrado("PDV nao encontrado.");
       const emailExistente = await prisma.funcionario.findFirst({ where: { email, id_empresa: sessao.id_empresa }, select: { id: true } });

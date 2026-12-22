@@ -260,6 +260,7 @@ export function FuncionarioEditarDrawer({ vm, funcionario, aberto, onFechar }: F
       COLABORADOR: "Colaborador",
       GERENTE: "Gerente",
       ADMINISTRADOR: "Administrador",
+      ADMINISTRADOR_FINANCEIRO: "Administrador Financeiro",
     };
     return labels[cargo] || cargo;
   };
@@ -392,6 +393,14 @@ export function FuncionarioEditarDrawer({ vm, funcionario, aberto, onFechar }: F
                         Administrador
                       </div>
                     </SelectItem>
+                    {vm.podeGerenciarEmpresa ? (
+                      <SelectItem value="ADMINISTRADOR_FINANCEIRO">
+                        <div className="flex items-center gap-2">
+                          <div className="h-2 w-2 rounded-full bg-sky-500" />
+                          Administrador Financeiro
+                        </div>
+                      </SelectItem>
+                    ) : null}
                   </SelectContent>
                 </Select>
                 {erros.cargo && (

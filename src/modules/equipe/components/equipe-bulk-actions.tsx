@@ -136,6 +136,7 @@ export function EquipeBulkActions({ vm }: EquipeBulkActionsProps) {
                     <SelectItem value="COLABORADOR">COLABORADOR</SelectItem>
                     {vm.podeGerenciarEmpresa ? <SelectItem value="GERENTE">GERENTE</SelectItem> : null}
                     {vm.podeGerenciarEmpresa ? <SelectItem value="ADMINISTRADOR">ADMINISTRADOR</SelectItem> : null}
+                    {vm.podeGerenciarEmpresa ? <SelectItem value="ADMINISTRADOR_FINANCEIRO">ADMINISTRADOR FINANCEIRO</SelectItem> : null}
                   </SelectContent>
                 </Select>
               ) : null}

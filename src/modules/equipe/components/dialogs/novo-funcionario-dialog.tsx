@@ -19,6 +19,7 @@ export function NovoFuncionarioDialog({ vm }: NovoFuncionarioDialogProps) {
         { value: "COLABORADOR", label: "Colaborador" },
         { value: "GERENTE", label: "Gerente" },
         { value: "ADMINISTRADOR", label: "Administrador" },
+        { value: "ADMINISTRADOR_FINANCEIRO", label: "Administrador Financeiro" },
       ];
   const nomeId = "novo-funcionario-nome";
   const emailId = "novo-funcionario-email";
