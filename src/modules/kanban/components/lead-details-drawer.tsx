@@ -267,14 +267,13 @@ export function LeadDetailsDrawer(props: LeadDetailsDrawerProps) {
 
   const handleSalvar = useCallback(async () => {
     if (!leadSelecionado) return;
-    await onSalvarDetalhesLead(leadSelecionado, documentoAprovacaoUrl, { atualizarSelecionado: false });
+    await onSalvarDetalhesLead(leadSelecionado, documentoAprovacaoUrl);
     setTemAlteracoes(false);
   }, [documentoAprovacaoUrl, leadSelecionado, onSalvarDetalhesLead]);
 
   const handleSalvarDataVenda = useCallback(async () => {
     if (!leadSelecionado) return;
     await onSalvarDetalhesLead(leadSelecionado, documentoAprovacaoUrl, {
-      atualizarSelecionado: false,
       dataVenda: dataAprovacao,
     });
     setTemAlteracoes(false);

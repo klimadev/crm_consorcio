@@ -133,7 +133,20 @@ export function LeadParcelasTab({ leadId, perfil }: LeadParcelasTabProps) {
             </div>
           ) : null}
 
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            {podeGerirPlano ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="min-h-[44px] text-destructive hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => setExcluirAberto(true)}
+                disabled={vm.removendo || vm.cancelandoParcela !== null}
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                Excluir plano
+              </Button>
+            ) : null}
             {podeEncerrar ? (
               <Button
                 type="button"
