@@ -1,5 +1,5 @@
-export type Perfil = "EMPRESA" | "GERENTE" | "COLABORADOR";
-export type CargoFuncionario = "GERENTE" | "COLABORADOR" | "ADMINISTRADOR";
+export type Perfil = "EMPRESA" | "GERENTE" | "COLABORADOR" | "ADMINISTRADOR_FINANCEIRO";
+export type CargoFuncionario = "GERENTE" | "COLABORADOR" | "ADMINISTRADOR" | "ADMINISTRADOR_FINANCEIRO";
 export type TipoEstagioFunil = "ABERTO" | "GANHO" | "PERDIDO";
 export type TipoMeta = "GLOBAL" | "PDV" | "INDIVIDUAL";
 export type TipoMetaValor = "VALOR" | "VOLUME";

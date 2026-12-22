@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { NOME_COOKIE_SESSAO } from "@/lib/sessao-cookie";
-import { SessaoToken, Perfil } from "@/lib/tipos";
+import { SessaoToken } from "@/lib/tipos";
 
 export type DadosUsuarioLogado = {
   id: string;
@@ -17,7 +17,19 @@ const LABEL_PERFIL_USUARIO: Record<SessaoToken["perfil"], string> = {
   EMPRESA: "Administrador",
   GERENTE: "Gerente",
   COLABORADOR: "Colaborador",
+  ADMINISTRADOR_FINANCEIRO: "Administrador Financeiro",
 };
+
+export const PERFIS_POR_CARGO: Record<string, SessaoToken["perfil"]> = {
+  ADMINISTRADOR: "EMPRESA",
+  GERENTE: "GERENTE",
+  COLABORADOR: "COLABORADOR",
+  ADMINISTRADOR_FINANCEIRO: "ADMINISTRADOR_FINANCEIRO",
+};
+
+export function perfilPorCargo(cargo: string): SessaoToken["perfil"] | null {
+  return PERFIS_POR_CARGO[cargo] ?? null;
+}
 
 export { NOME_COOKIE_SESSAO };
 
@@ -62,8 +74,10 @@ async function sincronizarSessaoComBanco(sessao: SessaoToken): Promise<SessaoTok
     return null;
   }
 
-  const perfil =
-    funcionario.cargo === "ADMINISTRADOR" ? "EMPRESA" : (funcionario.cargo as Perfil);
+  const perfil = perfilPorCargo(funcionario.cargo);
+  if (!perfil) {
+    return null;
+  }
 
   return {
     ...sessao,

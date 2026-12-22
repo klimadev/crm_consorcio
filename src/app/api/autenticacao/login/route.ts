@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { criarTokenSessao, definirCookieSessao } from "@/lib/autenticacao";
+import { criarTokenSessao, definirCookieSessao, perfilPorCargo } from "@/lib/autenticacao";
 import { Perfil } from "@/lib/tipos";
 import { esquemaLogin, mensagemErroValidacao } from "@/lib/validacoes";
 
@@ -54,7 +54,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ erro: "Credenciais invalidas." }, { status: 401 });
   }
 
-  const perfilFuncionario = (funcionario.cargo === "ADMINISTRADOR" ? "EMPRESA" : funcionario.cargo) as Perfil;
+  const perfilFuncionario = perfilPorCargo(funcionario.cargo);
+  if (!perfilFuncionario) {
+    return NextResponse.json({ erro: "Credenciais invalidas." }, { status: 401 });
+  }
 
   const token = await criarTokenSessao({
     id_usuario: funcionario.id,

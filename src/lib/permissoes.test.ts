@@ -1,8 +1,11 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import {
+  podeAcessarRecebimentos,
   podeAdicionarColaboradorNoPdv,
   podeEditarFuncionarioNoPdv,
   podeGerenciarRecursoNoPdv,
+  podeModificarPlanoParcelas,
+  podeVerMetaDeOutros,
   whereLeadsPorPerfil,
 } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -96,6 +99,22 @@ describe("whereLeadsPorPerfil", () => {
     expect(buscarFuncionarios).not.toHaveBeenCalled();
   });
 
+  it("falha fechado para ADMINISTRADOR_FINANCEIRO (escopo vazio)", async () => {
+    expect.hasAssertions();
+
+    const where = await whereLeadsPorPerfil({
+      id_usuario: "fin-1",
+      id_empresa: "emp-1",
+      perfil: "ADMINISTRADOR_FINANCEIRO",
+      id_pdv: null,
+    });
+
+    expect(where).toStrictEqual({
+      id_empresa: "emp-1",
+      id: { in: [] },
+    });
+  });
+
   it("mantem EMPRESA no escopo da empresa mesmo quando o titular possui PDV", async () => {
     expect.hasAssertions();
 
@@ -107,6 +126,42 @@ describe("whereLeadsPorPerfil", () => {
     });
 
     expect(where).toStrictEqual({ id_empresa: "emp-1" });
+  });
+});
+
+describe("ADMINISTRADOR_FINANCEIRO", () => {
+  const sessaoFinanceiro = {
+    id_usuario: "fin-1",
+    id_empresa: "emp-1",
+    perfil: "ADMINISTRADOR_FINANCEIRO" as const,
+    id_pdv: null,
+  };
+
+  it("acessa recebimentos; GERENTE e COLABORADOR nao acessam", () => {
+    expect.hasAssertions();
+    expect(podeAcessarRecebimentos(sessaoFinanceiro)).toBe(true);
+    expect(
+      podeAcessarRecebimentos({ ...sessaoFinanceiro, perfil: "EMPRESA" as const }),
+    ).toBe(true);
+    expect(
+      podeAcessarRecebimentos({ ...sessaoFinanceiro, perfil: "GERENTE" as const, id_pdv: "pdv-1" }),
+    ).toBe(false);
+    expect(
+      podeAcessarRecebimentos({ ...sessaoFinanceiro, perfil: "COLABORADOR" as const, id_pdv: "pdv-1" }),
+    ).toBe(false);
+  });
+
+  it("falha fechado fora de recebimentos", () => {
+    expect.hasAssertions();
+    expect(podeVerMetaDeOutros(sessaoFinanceiro)).toBe(false);
+    expect(podeGerenciarRecursoNoPdv(sessaoFinanceiro, "pdv-1")).toBe(false);
+    expect(podeModificarPlanoParcelas(sessaoFinanceiro)).toBe(false);
+    expect(
+      podeModificarPlanoParcelas({ ...sessaoFinanceiro, perfil: "EMPRESA" as const }),
+    ).toBe(true);
+    expect(
+      podeModificarPlanoParcelas({ ...sessaoFinanceiro, perfil: "COLABORADOR" as const }),
+    ).toBe(true);
   });
 });
 

@@ -19,6 +19,7 @@ import {
   ChevronDown,
   FlaskConical,
   HandCoins,
+  Lock,
 } from "lucide-react";
 import { BotaoSair } from "@/components/botao-sair";
 import { SessaoToken } from "@/lib/tipos";
@@ -37,6 +38,7 @@ type ItemMenu = {
   children?: ItemMenu[];
   badge?: string;
   devLock?: boolean;
+  bloqueado?: boolean;
 };
 
 type Props = {
@@ -48,12 +50,14 @@ const SIGLA_PERFIL: Record<SessaoToken["perfil"], string> = {
   EMPRESA: "ADM",
   GERENTE: "GTE",
   COLABORADOR: "CLB",
+  ADMINISTRADOR_FINANCEIRO: "FIN",
 };
 
 const LABEL_PERFIL: Record<SessaoToken["perfil"], string> = {
   EMPRESA: "Administrador",
   GERENTE: "Gerente",
   COLABORADOR: "Colaborador",
+  ADMINISTRADOR_FINANCEIRO: "Administrador Financeiro",
 };
 
 function gerarIniciais(nome: string | undefined, perfil: SessaoToken["perfil"]) {
@@ -138,49 +142,48 @@ export function SidebarPrincipal({ sessao, dadosUsuario }: Props) {
     itens: ItemMenu[];
   };
 
+  const ehEmpresa = sessao.perfil === "EMPRESA";
+  const ehGerente = sessao.perfil === "GERENTE";
+  const ehFinanceiro = sessao.perfil === "ADMINISTRADOR_FINANCEIRO";
+  const bloqueadoRecebimentos = !(ehEmpresa || ehFinanceiro);
+  const bloqueadoEquipe = !(ehEmpresa || ehGerente);
+
   const secoes: Secao[] = [
     {
       titulo: "GERAL",
-      itens: [{ href: "/resumo", label: "Resumo", icon: BarChart3, tourTarget: TOUR_TARGETS.sidebarResumo }],
+      itens: [{ href: "/resumo", label: "Resumo", icon: BarChart3, tourTarget: TOUR_TARGETS.sidebarResumo, bloqueado: ehFinanceiro }],
     },
     {
       titulo: "OPERAÇÃO",
       itens: [
-        { href: "/chat", label: "Chat", icon: MessageSquare, badge: "Beta" },
-        { href: "/kanban", label: "Leads", icon: LayoutGrid, tourTarget: TOUR_TARGETS.sidebarKanban },
-        ...(sessao.perfil === "EMPRESA" ? [{ href: "/recebimentos", label: "Recebimentos", icon: WalletCards }] : []),
-        ...(sessao.perfil === "EMPRESA" ? [{ href: "/recebimentos-2", label: "Recebimentos 2", icon: HandCoins }] : []),
-        ...(sessao.perfil !== "COLABORADOR"
-          ? [
-              {
-                href: "/equipe",
-                label: "Equipe",
-                icon: Users,
-                tourTarget: TOUR_TARGETS.sidebarEquipe,
-                children: [
-                  { href: "/equipe/metas", label: "Metas", icon: Target },
-                ],
-              },
-            ]
-          : []),
+        { href: "/chat", label: "Chat", icon: MessageSquare, badge: "Beta", bloqueado: ehFinanceiro },
+        { href: "/kanban", label: "Leads", icon: LayoutGrid, tourTarget: TOUR_TARGETS.sidebarKanban, bloqueado: ehFinanceiro },
+        { href: "/recebimentos", label: "Recebimentos", icon: WalletCards, bloqueado: bloqueadoRecebimentos },
+        { href: "/recebimentos-2", label: "Recebimentos 2", icon: HandCoins, bloqueado: bloqueadoRecebimentos },
+        {
+          href: "/equipe",
+          label: "Equipe",
+          icon: Users,
+          tourTarget: TOUR_TARGETS.sidebarEquipe,
+          bloqueado: bloqueadoEquipe,
+          children: [
+            { href: "/equipe/metas", label: "Metas", icon: Target },
+          ],
+        },
       ],
     },
     {
       titulo: "SISTEMA",
       itens: [
-        { href: "/agentes", label: "Agentes e integrações", icon: Bot },
-        ...(sessao.perfil === "EMPRESA" || sessao.perfil === "GERENTE"
-          ? [{ href: "/whatsapp", label: "WhatsApp", icon: MessageCircle, tourTarget: TOUR_TARGETS.sidebarWhatsapp }]
-          : []),
-        ...(sessao.perfil === "EMPRESA"
-          ? [{ href: "/configs", label: "Configurações", icon: Settings2, tourTarget: TOUR_TARGETS.sidebarConfigs }]
-          : []),
+        { href: "/agentes", label: "Agentes e integrações", icon: Bot, bloqueado: ehFinanceiro },
+        { href: "/whatsapp", label: "WhatsApp", icon: MessageCircle, tourTarget: TOUR_TARGETS.sidebarWhatsapp, bloqueado: bloqueadoEquipe },
+        { href: "/configs", label: "Configurações", icon: Settings2, tourTarget: TOUR_TARGETS.sidebarConfigs, bloqueado: !ehEmpresa },
       ],
     },
     {
       titulo: "DESENVOLVIMENTO",
       itens: [
-        { href: "/laboratorio", label: "Laboratório", icon: FlaskConical, badge: "DEV", devLock: true },
+        { href: "/laboratorio", label: "Laboratório", icon: FlaskConical, badge: "DEV", devLock: true, bloqueado: ehFinanceiro },
       ],
     },
   ];
@@ -236,6 +239,20 @@ export function SidebarPrincipal({ sessao, dadosUsuario }: Props) {
                 const ativo = pathname === item.href || pathname.startsWith(`${item.href}/`);
                 const temChildren = item.children && item.children.length > 0;
                 const isSubmenuOpen = temChildren && submenuAberto === item.href;
+
+                if (item.bloqueado) {
+                  return (
+                    <span
+                      key={item.href}
+                      aria-disabled="true"
+                      className="relative flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-[14px] font-medium tracking-[-0.01em] text-foreground-muted opacity-50 pointer-events-none"
+                    >
+                      <Icone className="h-4 w-4 text-foreground-muted" />
+                      <span className="flex-1">{item.label}</span>
+                      <Lock className="h-3.5 w-3.5 text-foreground-muted" />
+                    </span>
+                  );
+                }
 
                 if (item.href === "/kanban") {
                   return (

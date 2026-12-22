@@ -116,7 +116,19 @@ export async function podeGerenciarMetaIndividual(sessao: SessaoToken, idFuncion
 }
 
 export function podeVerMetaDeOutros(sessao: SessaoToken) {
-  return sessao.perfil !== "COLABORADOR";
+  return sessao.perfil === "EMPRESA" || sessao.perfil === "GERENTE";
+}
+
+export function podeAcessarRecebimentos(sessao: SessaoToken) {
+  return sessao.perfil === "EMPRESA" || sessao.perfil === "ADMINISTRADOR_FINANCEIRO";
+}
+
+/**
+ * Perfis que podem gerar/excluir plano e cancelar/reabrir parcela.
+ * ADMINISTRADOR_FINANCEIRO só lista, paga e atualiza parcelas pontuais.
+ */
+export function podeModificarPlanoParcelas(sessao: SessaoToken) {
+  return sessao.perfil !== "ADMINISTRADOR_FINANCEIRO";
 }
 
 export function podeVerValoresAbsolutosMetas(sessao: SessaoToken) {
@@ -124,8 +136,12 @@ export function podeVerValoresAbsolutosMetas(sessao: SessaoToken) {
 }
 
 export function podeGerenciarRecursoNoPdv(sessao: SessaoToken, idPdvRecurso?: string | null) {
-  if (sessao.perfil !== "GERENTE") {
+  if (sessao.perfil === "EMPRESA" || sessao.perfil === "COLABORADOR") {
     return true;
+  }
+
+  if (sessao.perfil !== "GERENTE") {
+    return false;
   }
 
   if (!sessao.id_pdv || !idPdvRecurso) {
@@ -230,6 +246,14 @@ export async function whereLeadsPorPerfil(sessao: SessaoToken) {
     return {
       id_empresa: sessao.id_empresa,
       id_funcionario: { in: [] },
+    };
+  }
+
+  // ADMINISTRADOR_FINANCEIRO não tem escopo de leads; falha fechada.
+  if (sessao.perfil === "ADMINISTRADOR_FINANCEIRO") {
+    return {
+      id_empresa: sessao.id_empresa,
+      id: { in: [] },
     };
   }
 

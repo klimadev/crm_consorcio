@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SidebarPrincipal } from "@/components/sidebar-principal";
 import { ProvidersWrapper } from "@/components/providers-wrapper";
@@ -16,6 +17,14 @@ export default async function LayoutDashboard({
 
   if (!sessao) {
     redirect("/login");
+  }
+
+  if (sessao.perfil === "ADMINISTRADOR_FINANCEIRO") {
+    const caminhoAtual = (await headers()).get("x-caminho-atual") ?? "";
+    const emRecebimentos = caminhoAtual.startsWith("/recebimentos");
+    if (!emRecebimentos) {
+      redirect("/recebimentos");
+    }
   }
 
   const dadosUsuario = await obterDadosUsuarioLogado(sessao);
