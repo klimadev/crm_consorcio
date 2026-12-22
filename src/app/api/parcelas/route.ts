@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { exigirSessao } from "@/lib/permissoes";
+import { exigirSessao, podeModificarPlanoParcelas, respostaSemPermissao } from "@/lib/permissoes";
 import { contextoWebDaSessao } from "@/lib/contexto-operacao";
 import { esquemaGerarParcelas } from "@/lib/validacoes";
 import { badRequest } from "@/lib/api/http";
@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const auth = await exigirSessao(request);
   if (auth.erro) return auth.erro;
+  if (!podeModificarPlanoParcelas(auth.sessao)) return respostaSemPermissao();
   const { searchParams } = new URL(request.url);
   const idLead = searchParams.get("id_lead")?.trim();
   if (!idLead) return badRequest("ID do lead é obrigatório.");
@@ -29,6 +30,7 @@ export async function DELETE(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const auth = await exigirSessao(request);
   if (auth.erro) return auth.erro;
+  if (!podeModificarPlanoParcelas(auth.sessao)) return respostaSemPermissao();
   const body = await parseJson<unknown>(request);
   if (!body.ok) return body.response;
   const validacao = validateBody(esquemaGerarParcelas, body.data);

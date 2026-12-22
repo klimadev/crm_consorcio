@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { exigirSessao } from "@/lib/permissoes";
+import { exigirSessao, podeModificarPlanoParcelas, respostaSemPermissao } from "@/lib/permissoes";
 import { contextoWebDaSessao } from "@/lib/contexto-operacao";
 import { esquemaAtualizarParcela } from "@/lib/validacoes";
 import { parseJson, validateBody } from "@/lib/api/route-validation";
@@ -26,6 +26,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
 export async function DELETE(request: NextRequest, { params }: Params) {
   const auth = await exigirSessao(request);
   if (auth.erro) return auth.erro;
+  if (!podeModificarPlanoParcelas(auth.sessao)) return respostaSemPermissao();
   const { id } = await params;
   const contexto = contextoWebDaSessao(auth.sessao, { id: auth.sessao.id_usuario, tipo: "FUNCIONARIO" });
   const resultado = await excluirParcela(contexto, { id });

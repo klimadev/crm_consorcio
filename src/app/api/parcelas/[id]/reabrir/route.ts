@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { exigirSessao } from "@/lib/permissoes";
+import { exigirSessao, podeModificarPlanoParcelas, respostaSemPermissao } from "@/lib/permissoes";
 import { contextoWebDaSessao } from "@/lib/contexto-operacao";
 import { esquemaReabrirParcela } from "@/lib/validacoes";
 import { parseJson, validateBody } from "@/lib/api/route-validation";
@@ -13,6 +13,7 @@ type Params = {
 export async function PATCH(request: NextRequest, { params }: Params) {
   const auth = await exigirSessao(request);
   if (auth.erro) return auth.erro;
+  if (!podeModificarPlanoParcelas(auth.sessao)) return respostaSemPermissao();
   const { id } = await params;
   const body = await parseJson<unknown>(request);
   if (!body.ok) return body.response;

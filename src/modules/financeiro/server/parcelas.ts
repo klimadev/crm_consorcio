@@ -88,7 +88,12 @@ export async function listarParcelas(
 
   if (tab && contexto.perfil !== "EMPRESA") return falha("SEM_PERMISSAO", "Sem permissão.");
 
-  const whereLeadPermitido = await whereLeadsPorPerfil(sessaoDoContexto(contexto));
+  // FINANCEIRO lê parcelas da empresa inteira (ficha da carteira); as mutações
+  // estruturais seguem bloqueadas nas rotas/guards. Demais perfis: escopo normal.
+  const whereLeadPermitido =
+    contexto.perfil === "ADMINISTRADOR_FINANCEIRO"
+      ? { id_empresa: contexto.id_empresa }
+      : await whereLeadsPorPerfil(sessaoDoContexto(contexto));
   if (idLead) {
     const leadPermitido = await prisma.lead.findFirst({
       where: { id: idLead, ...whereLeadPermitido },
@@ -296,7 +301,13 @@ export async function excluirPlanoParcelas(
 }
 
 async function buscarParcelaPermitida(contexto: ContextoOperacao, id: string, escopoNaConsulta = false) {
-  const wherePermitido = await whereLeadsPorPerfil(sessaoDoContexto(contexto));
+  // ADMINISTRADOR_FINANCEIRO: whereLeadsPorPerfil é escopo vazio (sem leads),
+  // mas nas operações pontuais de parcela paga/desfaz/nota/atualiza com escopo
+  // de empresa. POST/DELETE/cancelar/reabrir já são 403 nas rotas — não afrouxar.
+  const wherePermitido =
+    contexto.perfil === "ADMINISTRADOR_FINANCEIRO"
+      ? { id_empresa: contexto.id_empresa }
+      : await whereLeadsPorPerfil(sessaoDoContexto(contexto));
   const parcela = await prisma.parcela.findFirst({
     where: { id, id_empresa: contexto.id_empresa, ...(escopoNaConsulta ? { lead: wherePermitido } : {}) },
     include: { lead: { select: { id: true } } },
@@ -378,6 +389,9 @@ export async function cancelarParcela(
   entrada: EntradaCancelarParcela,
 ): Promise<ResultadoOperacao<{ ok: true; canceladas: 1; abortadas: number }>> {
   if (semPermissao(contexto)) return falha("SEM_PERMISSAO", "Sem permissão.");
+  // FINANCEIRO só paga/desfaz/nota/atualiza; cancelar é estrutural (403 na web,
+  // e aqui para o MCP que não tem gate por perfil).
+  if (contexto.perfil === "ADMINISTRADOR_FINANCEIRO") return falha("SEM_PERMISSAO", "Sem permissão.");
   const validacao = validar(esquemaCancelarParcela.extend({ id: z.string().trim().min(1) }).strict(), entrada);
   if (!validacao.ok) return validacao;
   const { id, ...dados } = validacao.dados;
@@ -430,6 +444,7 @@ export async function reabrirParcela(
   entrada: { id: string },
 ): Promise<ResultadoOperacao<{ ok: true; parcela: unknown }>> {
   if (semPermissao(contexto)) return falha("SEM_PERMISSAO", "Sem permissão.");
+  if (contexto.perfil === "ADMINISTRADOR_FINANCEIRO") return falha("SEM_PERMISSAO", "Sem permissão.");
   const validacao = validar(esquemaReabrirParcela.extend({ id: z.string().trim().min(1) }), entrada);
   if (!validacao.ok) return validacao;
   const parcela = await buscarParcelaPermitida(contexto, validacao.dados.id, true);
@@ -455,6 +470,7 @@ export async function excluirParcela(
   entrada: { id: string },
 ): Promise<ResultadoOperacao<{ excluida: true; parcela: unknown }>> {
   if (semPermissao(contexto)) return falha("SEM_PERMISSAO", "Sem permissão.");
+  if (contexto.perfil === "ADMINISTRADOR_FINANCEIRO") return falha("SEM_PERMISSAO", "Sem permissão.");
   const validacao = validar(z.object({ id: z.string().trim().min(1) }).strict(), entrada);
   if (!validacao.ok) return validacao;
   const parcela = await buscarParcelaPermitida(contexto, validacao.dados.id);

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/permissoes", () => ({
   exigirSessao: vi.fn<() => Promise<unknown>>(),
   respostaSemPermissao: vi.fn<() => Response>(() => new Response(JSON.stringify({ erro: "Sem permissao." }), { status: 403 })),
+  podeModificarPlanoParcelas: (sessao: { perfil: string }) => sessao.perfil !== "ADMINISTRADOR_FINANCEIRO",
   whereLeadsPorPerfil: vi.fn<() => Promise<unknown>>(),
 }));
 
